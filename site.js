@@ -44,6 +44,21 @@ function msg() {
   const m = [t('Salam Abang Syamirul,', 'Dear Abang Syamirul,'), (g('nm') ? t(`Nama saya ${g('nm')}. `, `My name is ${g('nm')}. `) : '') + t(...W[w]), $('ty').value && t('Jenis hartanah: ', 'Property type: ') + ty($('ty').value), g('ar') && t('Kawasan: ', 'Area: ') + g('ar'), num(g('bu')) && $('bl').textContent.replace(' (RM)', '') + ': ' + rm(num(g('bu'))), buy && pick('py', PY) && t('Pembiayaan: ', 'Financing: ') + pick('py', PY), buy && pick('wh', WH) && t('Jangka masa: ', 'Timeframe: ') + pick('wh', WH), t('Terima kasih.', 'Thank you.')].filter(Boolean).join('\n');
   $('pv').textContent = m; $('go').href = wa(m);
 }
+// Each enquiry is saved to the owner's private Google Sheet, then WhatsApp opens
+const LEADS = 'https://script.google.com/macros/s/AKfycbzjCBBR4QtLJD-nFvUa3jj-NBdEPqMIxEnYECzs_EfYr9zfpUoD7Y-RoZHAbqa-YVLBCw/exec';
+let sent = ''; const er = m => { $('er').textContent = m; $('er').hidden = !m; };
+$('f').addEventListener('input', () => er(''));
+$('go').addEventListener('click', e => {
+  const g = i => $(i).value.trim(), d = g('ph').replace(/\D/g, ''), stop = (i, m) => { e.preventDefault(); er(m); $(i).focus(); };
+  if (!g('nm')) return stop('nm', t('Sila isi nama anda.', 'Please enter your name.'));
+  if (d.length < 9 || d.length > 15) return stop('ph', t('Sila isi nombor telefon yang sah.', 'Please enter a valid phone number.'));
+  if (!$('ck').checked) return stop('ck', t('Sila tandakan kotak persetujuan.', 'Please tick the consent box.'));
+  er(''); const want = document.querySelector('[name=want]:checked').value, buy = want === 'beli' || want === 'sewa', pk = (i, a) => buy && $(i).value ? a[+$(i).value][0] : '';
+  const q = new URLSearchParams({ name: g('nm'), phone: g('ph'), want, type: $('ty').value, area: g('ar'), budget: num(g('bu')) || '', pay: pk('py', PY), when: pk('wh', WH), lang: en ? 'EN' : 'BM', consent: 'yes', website: g('hp') }), k = q.toString();
+  if (k === sent) return; sent = k;
+  const bad = () => { sent = ''; er(t('Maklumat anda tidak dapat disimpan. Sila tekan hantar di WhatsApp supaya saya menerima mesej anda.', 'Your details could not be saved. Please press send in WhatsApp so that I receive your message.')); };
+  fetch(LEADS, { method: 'POST', body: q, keepalive: true }).then(r => r.json()).then(r => { if (!r.ok) bad(); }).catch(bad);
+});
 function calc() { const p = num($('cp').value), d = Math.min(90, Math.max(0, +$('cd').value || 0)), r = (+$('cr').value || 0) / 1200, n = Math.max(1, Math.min(35, +$('cy').value || 35)) * 12, l = p * (1 - d / 100), m = r ? l * r / (1 - (1 + r) ** (-n)) : l / n, i = m * n - l, s = l + i || 1; $('co').textContent = rm(m); $('cl').textContent = rm(l); $('ci').textContent = rm(i); $('ce').textContent = rm(p - l); $('b1').style.width = l / s * 100 + '%'; $('b2').style.width = i / s * 100 + '%'; }
 function paint() {
   document.documentElement.lang = en ? 'en' : 'ms'; $('lang').textContent = en ? 'BM' : 'EN'; $('lang').setAttribute('aria-label', en ? 'Tukar ke Bahasa Melayu' : 'Switch to English');
