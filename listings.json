@@ -1,0 +1,53 @@
+[
+ {
+  "id": "AS-001",
+  "purpose": "Sale",
+  "type": "Teres",
+  "title": "Teres setingkat BBSAP Residen 4",
+  "titleEn": "Single-storey terrace, BBSAP Residen 4",
+  "location": "Sitiawan, Perak",
+  "price": 188000,
+  "nego": true,
+  "beds": 3,
+  "baths": 2,
+  "tenure": "Freehold",
+  "desc": "Owner tak pernah duduk. Ruang tamu memanjang ke dapur dengan dinding pemisah, dapur siap table top, ruang laundry dan fully grilled. Bekalan TNB dan air tersedia.",
+  "descEn": "Never lived in by the owner. Long living room with a wall dividing it from the kitchen, kitchen table top, laundry area and full grilles. TNB electricity and water available.",
+  "near": "Kemudahan BBSAP: kolam renang, gimnasium, clubhouse, gelanggang badminton, taman rekreasi dan surau. Berdekatan sekolah, klinik, kedai dan akses Lebuhraya WCE.",
+  "nearEn": "BBSAP facilities: swimming pool, gym, clubhouse, badminton court, recreation park and surau. Near schools, a clinic, shops and WCE highway access.",
+  "photos": [
+   "photos/as-001-1.jpg",
+   "photos/as-001-2.jpg",
+   "photos/as-001-3.jpg",
+   "photos/as-001-4.jpg",
+   "photos/as-001-5.jpg",
+   "photos/as-001-6.jpg",
+   "photos/as-001-7.jpg"
+  ]
+ },
+ {
+  "id": "AS-002",
+  "purpose": "Sale",
+  "type": "Tanah",
+  "title": "Tanah sawit 3 ekar, Pondok Kruin",
+  "titleEn": "3-acre oil palm land, Pondok Kruin",
+  "location": "Batu Kurau, Perak",
+  "price": 260000,
+  "nego": true,
+  "landAcres": 3,
+  "tenure": "Freehold",
+  "status": "Rezab Melayu",
+  "statusEn": "Malay Reserve",
+  "desc": "Kebun sawit dengan geran individu. Ada jalan masuk ke kebun, kira-kira 5 minit dari jalan besar.",
+  "descEn": "Oil palm smallholding with an individual title. There is an access road to the land, about 5 minutes from the main road.",
+  "photos": [
+   "photos/as-002-1.jpg",
+   "photos/as-002-2.jpg",
+   "photos/as-002-3.jpg",
+   "photos/as-002-4.jpg",
+   "photos/as-002-5.jpg",
+   "photos/as-002-6.jpg",
+   "photos/as-002-7.jpg"
+  ]
+ }
+]
