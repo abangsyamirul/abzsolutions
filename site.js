@@ -4,7 +4,7 @@ const $ = i => document.getElementById(i), all = s => [...document.querySelector
 let en = false; try { en = localStorage.getItem('lang') === 'en'; } catch {}
 const t = (b, e) => en ? (e || b) : (b || e), h = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';'), rm = n => 'RM ' + Math.round(n).toLocaleString('en-MY'), num = s => +String(s).replace(/[^\d.]/g, '') || 0, wa = m => WA + '?text=' + encodeURIComponent(m), src = p => /^(\/_blob\/|photos\/)[\w./-]+$/.test(p || '') ? p : '';
 const TY = [['Teres', 'Terrace house'], ['Semi-D', 'Semi-detached house'], ['Banglo', 'Bungalow'], ['Rumah bandar', 'Townhouse'], ['Apartment / flat', 'Apartment / flat'], ['Kondominium', 'Condominium'], ['Tanah', 'Land'], ['Tanah pertanian', 'Agricultural land'], ['Tanah kediaman', 'Residential land'], ['Tanah komersial', 'Commercial land'], ['Tanah industri', 'Industrial land'], ['Kedai / pejabat', 'Shop / office'], ['Kilang / gudang', 'Factory / warehouse']];
-const PY = [['Belum dipilih', 'Not specified'], ['Pinjaman bank', 'Bank loan'], ['Tunai', 'Cash']], WH = [['Belum dipilih', 'Not specified'], ['Secepat mungkin', 'As soon as possible'], ['Dalam 1–3 bulan', 'Within 1–3 months'], ['Dalam 3–6 bulan', 'Within 3–6 months'], ['Selepas 6 bulan', 'After 6 months']];
+const PY = [['Belum dipilih', 'Not specified'], ['Pinjaman bank', 'Bank loan'], ['LPPSA', 'LPPSA'], ['Tunai', 'Cash']], WH = [['Belum dipilih', 'Not specified'], ['Secepat mungkin', 'As soon as possible'], ['Dalam 1–3 bulan', 'Within 1–3 months'], ['Dalam 3–6 bulan', 'Within 3–6 months'], ['Selepas 6 bulan', 'After 6 months']];
 const catOf = l => l.cat === 'land' || /^Tanah/.test(l.type) ? 'land' : l.cat === 'new' ? 'new' : 'subsale', CAT = { new: ['Projek baharu', 'New project'], subsale: ['Subsale', 'Subsale'], land: ['Tanah', 'Land'] }, HASH = { projek: 'new', subsale: 'subsale', tanah: 'land' };
 const LIVE = S.listings.filter(l => l.show !== 'Hidden' && l.show !== 'Sold' && l.purpose !== 'Rent'), ty = x => t(...(TY.find(y => y[0] === x) || [x, x]));
 let cat = 'subsale'; try { cat = sessionStorage.getItem('cat') || cat; } catch {} if (!CAT[cat]) cat = 'subsale';
@@ -50,12 +50,15 @@ function msg() {
   const w = document.querySelector('[name=want]:checked').value, own = w === 'jual', buy = w === 'beli', g = i => $(i).value.trim(), pick = (i, a) => $(i).value ? t(...a[+$(i).value]) : ''; all('.q').forEach(e => e.hidden = !buy);
   $('bl').textContent = own ? t('Harga diminta (RM)', 'Asking price (RM)') : t('Bajet (RM)', 'Budget (RM)');
   const m = [t('Salam Abang Syamirul,', 'Dear Abang Syamirul,'), (g('nm') ? t(`Nama saya ${g('nm')}. `, `My name is ${g('nm')}. `) : '') + t(...W[w]), $('ty').value && t('Jenis hartanah: ', 'Property type: ') + ty($('ty').value), g('ar') && t('Kawasan: ', 'Area: ') + g('ar'), num(g('bu')) && $('bl').textContent.replace(' (RM)', '') + ': ' + rm(num(g('bu'))), buy && pick('py', PY) && t('Pembiayaan: ', 'Financing: ') + pick('py', PY), buy && pick('wh', WH) && t('Jangka masa: ', 'Timeframe: ') + pick('wh', WH), t('Terima kasih.', 'Thank you.')].filter(Boolean).join('\n');
-  $('pv').textContent = m; $('go').href = wa(m);
+  $('pv').textContent = m;
+  // No consent, no WhatsApp link: the button cannot be opened any other way either
+  if ($('ck').checked) $('go').href = wa(m); else $('go').removeAttribute('href');
 }
 // Each enquiry is saved to the owner's private Google Sheet, then WhatsApp opens
 const LEADS = 'https://script.google.com/macros/s/AKfycbzjCBBR4QtLJD-nFvUa3jj-NBdEPqMIxEnYECzs_EfYr9zfpUoD7Y-RoZHAbqa-YVLBCw/exec';
 let sent = ''; const er = m => { $('er').textContent = m; $('er').hidden = !m; };
 $('f').addEventListener('input', () => er(''));
+$('go').addEventListener('keydown', e => { if (e.key === 'Enter' && !$('go').hasAttribute('href')) $('go').click(); });
 $('go').addEventListener('click', e => {
   const g = i => $(i).value.trim(), d = g('ph').replace(/\D/g, ''), stop = (i, m) => { e.preventDefault(); er(m); $(i).focus(); };
   if (!g('nm')) return stop('nm', t('Sila isi nama anda.', 'Please enter your name.'));
