@@ -45,11 +45,12 @@ function detail(id) {
 }
 
 // Enquiry and calculator
-const W = { beli: ['Saya ingin membeli hartanah.', 'I would like to buy a property.'], jual: ['Saya ingin menjual hartanah saya.', 'I would like to sell my property.'], nasihat: ['Saya ingin mendapatkan nasihat berkaitan hartanah.', 'I would like to seek advice on a property matter.'] };
+const W = { beli: ['Saya ingin membeli hartanah.', 'I would like to buy a property.'], jual: ['Saya ingin menjual hartanah saya.', 'I would like to sell my property.'], refinance: ['Saya ingin membuat pembiayaan semula (refinance) hartanah saya.', 'I would like to refinance my property.'], nasihat: ['Saya ingin mendapatkan nasihat berkaitan hartanah.', 'I would like to seek advice on a property matter.'] };
 function msg() {
-  const w = document.querySelector('[name=want]:checked').value, own = w === 'jual', buy = w === 'beli', g = i => $(i).value.trim(), pick = (i, a) => $(i).value ? t(...a[+$(i).value]) : ''; all('.q').forEach(e => e.hidden = !buy);
-  $('bl').textContent = own ? t('Harga diminta (RM)', 'Asking price (RM)') : t('Bajet (RM)', 'Budget (RM)');
-  const m = [t('Salam Abang Syamirul,', 'Dear Abang Syamirul,'), (g('nm') ? t(`Nama saya ${g('nm')}. `, `My name is ${g('nm')}. `) : '') + t(...W[w]), $('ty').value && t('Jenis hartanah: ', 'Property type: ') + ty($('ty').value), g('ar') && t('Kawasan: ', 'Area: ') + g('ar'), num(g('bu')) && $('bl').textContent.replace(' (RM)', '') + ': ' + rm(num(g('bu'))), buy && pick('py', PY) && t('Pembiayaan: ', 'Financing: ') + pick('py', PY), buy && pick('wh', WH) && t('Jangka masa: ', 'Timeframe: ') + pick('wh', WH), t('Terima kasih.', 'Thank you.')].filter(Boolean).join('\n');
+  const w = document.querySelector('[name=want]:checked').value, own = w === 'jual', re = w === 'refinance', buy = w === 'beli', g = i => $(i).value.trim(), pick = (i, a) => $(i).value ? t(...a[+$(i).value]) : ''; all('.q').forEach(e => e.hidden = !buy);
+  $('al').textContent = own || re ? t('Lokasi hartanah', 'Property location') : t('Kawasan pilihan', 'Preferred area');
+  $('bl').textContent = re ? t('Baki pinjaman (RM)', 'Outstanding loan (RM)') : own ? t('Harga diminta (RM)', 'Asking price (RM)') : t('Bajet (RM)', 'Budget (RM)');
+  const m = [t('Salam Abang Syamirul,', 'Dear Abang Syamirul,'), (g('nm') ? t(`Nama saya ${g('nm')}. `, `My name is ${g('nm')}. `) : '') + t(...W[w]), $('ty').value && t('Jenis hartanah: ', 'Property type: ') + ty($('ty').value), g('ar') && (own || re ? t('Lokasi: ', 'Location: ') : t('Kawasan: ', 'Area: ')) + g('ar'), num(g('bu')) && $('bl').textContent.replace(' (RM)', '') + ': ' + rm(num(g('bu'))), buy && pick('py', PY) && t('Pembiayaan: ', 'Financing: ') + pick('py', PY), buy && pick('wh', WH) && t('Jangka masa: ', 'Timeframe: ') + pick('wh', WH), t('Terima kasih.', 'Thank you.')].filter(Boolean).join('\n');
   $('pv').textContent = m;
   // No consent, no WhatsApp link: the button cannot be opened any other way either
   if ($('ck').checked) $('go').href = wa(m); else $('go').removeAttribute('href');
@@ -68,7 +69,9 @@ $('go').addEventListener('click', e => {
   const q = new URLSearchParams({ name: g('nm'), phone: g('ph'), want, type: $('ty').value, area: g('ar'), budget: num(g('bu')) || '', pay: pk('py', PY), when: pk('wh', WH), lang: en ? 'EN' : 'BM', consent: 'yes', website: g('hp') }), k = q.toString();
   if (k === sent) return; sent = k;
   const bad = () => { sent = ''; er(t('Maklumat anda tidak dapat disimpan. Sila tekan hantar di WhatsApp supaya saya menerima mesej anda.', 'Your details could not be saved. Please press send in WhatsApp so that I receive your message.')); };
-  fetch(LEADS, { method: 'POST', body: q, keepalive: true }).then(r => r.json()).then(r => { if (!r.ok) bad(); }).catch(bad);
+  const post = b => fetch(LEADS, { method: 'POST', body: b, keepalive: true }).then(r => r.json());
+  // If the sheet does not know the refinance choice yet, save it as advice, marked Refinance
+  post(q).then(r => { if (r.ok || want !== 'refinance') return r; q.set('want', 'nasihat'); q.set('area', ('Refinance. ' + g('ar')).trim()); return post(q); }).then(r => { if (!r.ok) bad(); }).catch(bad);
 });
 function calc() { const p = num($('cp').value), d = Math.min(90, Math.max(0, +$('cd').value || 0)), r = (+$('cr').value || 0) / 1200, n = Math.max(1, Math.min(35, +$('cy').value || 35)) * 12, l = p * (1 - d / 100), m = r ? l * r / (1 - (1 + r) ** (-n)) : l / n, i = m * n - l, s = l + i || 1; $('co').textContent = rm(m); $('cl').textContent = rm(l); $('ci').textContent = rm(i); $('ce').textContent = rm(p - l); $('b1').style.width = l / s * 100 + '%'; $('b2').style.width = i / s * 100 + '%'; }
 function paint() {
@@ -82,7 +85,7 @@ $('lang').onclick = () => { en = !en; try { localStorage.setItem('lang', en ? 'e
 $('flt').addEventListener('input', () => { filters(); draw(); }); $('clr').onclick = () => { $('fq').value = ''; F.forEach(i => { $(i).value = ''; }); filters(); draw(); $('fq').focus(); };
 for (const [f, fn] of [['f', msg], ['c', calc]]) { $(f).addEventListener('input', fn); $(f).addEventListener('change', fn); } for (const f of ['f', 'c', 'flt']) $(f).onsubmit = e => e.preventDefault();
 // Category tabs, and any link that names a category
-document.addEventListener('click', e => { const c = e.target.closest('[data-cat]'); if (c && c.matches('a,button')) { e.preventDefault(); setCat(c.dataset.cat); if (c.matches('a')) { menu(false); $('listing').scrollIntoView(); } return; } const l = e.target.closest('[data-l]'); if (l) { e.preventDefault(); detail(l.dataset.l); } });
+document.addEventListener('click', e => { const w = e.target.closest('[data-want]'); if (w) { document.querySelector(`[name=want][value=${w.dataset.want}]`).checked = true; msg(); return; } const c = e.target.closest('[data-cat]'); if (c && c.matches('a,button')) { e.preventDefault(); setCat(c.dataset.cat); if (c.matches('a')) { menu(false); $('listing').scrollIntoView(); } return; } const l = e.target.closest('[data-l]'); if (l) { e.preventDefault(); detail(l.dataset.l); } });
 document.querySelector('.cats').addEventListener('keydown', e => { const k = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key]; if (!k) return; e.preventDefault(); const a = all('[role=tab]'), b = a[(a.indexOf(document.activeElement) + k + a.length) % a.length]; b.focus(); setCat(b.dataset.cat); });
 $('ls').addEventListener('click', e => { const b = e.target.closest('.lot'); if (b) detail(b.dataset.id.toLowerCase()); });
 const D = $('dlg'); D.addEventListener('click', e => { if (e.target === D || e.target.closest('.x')) return D.close(); const b = e.target.closest('.nv'); if (b) { const s = D.querySelector('.strip'), n = s.children.length, i = Math.round(s.scrollLeft / s.clientWidth); s.scrollTo({ left: (i + +b.dataset.d + n) % n * s.clientWidth, behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); } });
