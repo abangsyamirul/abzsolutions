@@ -3,9 +3,9 @@
 const $ = i => document.getElementById(i), all = s => [...document.querySelectorAll(s)], S = JSON.parse($('state').textContent), WA = 'https://wa.me/' + S.info.wa;
 let en = false; try { en = localStorage.getItem('lang') === 'en'; } catch {}
 const t = (b, e) => en ? (e || b) : (b || e), h = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';'), rm = n => 'RM ' + Math.round(n).toLocaleString('en-MY'), num = s => +String(s).replace(/[^\d.]/g, '') || 0, wa = m => WA + '?text=' + encodeURIComponent(m), src = p => /^(\/_blob\/|photos\/)[\w./-]+$/.test(p || '') ? p : '';
-const TY = [['Teres', 'Terrace house'], ['Semi-D', 'Semi-detached house'], ['Banglo', 'Bungalow'], ['Rumah bandar', 'Townhouse'], ['Apartment / flat', 'Apartment / flat'], ['Kondominium', 'Condominium'], ['Tanah', 'Land'], ['Kedai / pejabat', 'Shop / office'], ['Kilang / gudang', 'Factory / warehouse']];
+const TY = [['Teres', 'Terrace house'], ['Semi-D', 'Semi-detached house'], ['Banglo', 'Bungalow'], ['Rumah bandar', 'Townhouse'], ['Apartment / flat', 'Apartment / flat'], ['Kondominium', 'Condominium'], ['Tanah', 'Land'], ['Tanah pertanian', 'Agricultural land'], ['Tanah kediaman', 'Residential land'], ['Tanah komersial', 'Commercial land'], ['Tanah industri', 'Industrial land'], ['Kedai / pejabat', 'Shop / office'], ['Kilang / gudang', 'Factory / warehouse']];
 const PY = [['Belum dipilih', 'Not specified'], ['Pinjaman bank', 'Bank loan'], ['Tunai', 'Cash']], WH = [['Belum dipilih', 'Not specified'], ['Secepat mungkin', 'As soon as possible'], ['Dalam 1–3 bulan', 'Within 1–3 months'], ['Dalam 3–6 bulan', 'Within 3–6 months'], ['Selepas 6 bulan', 'After 6 months']];
-const catOf = l => l.type === 'Tanah' ? 'land' : l.cat === 'new' ? 'new' : 'subsale', CAT = { new: ['Projek baharu', 'New project'], subsale: ['Subsale', 'Subsale'], land: ['Tanah', 'Land'] }, HASH = { projek: 'new', subsale: 'subsale', tanah: 'land' };
+const catOf = l => l.cat === 'land' || /^Tanah/.test(l.type) ? 'land' : l.cat === 'new' ? 'new' : 'subsale', CAT = { new: ['Projek baharu', 'New project'], subsale: ['Subsale', 'Subsale'], land: ['Tanah', 'Land'] }, HASH = { projek: 'new', subsale: 'subsale', tanah: 'land' };
 const LIVE = S.listings.filter(l => l.show !== 'Hidden' && l.show !== 'Sold' && l.purpose !== 'Rent'), ty = x => t(...(TY.find(y => y[0] === x) || [x, x]));
 let cat = 'subsale'; try { cat = sessionStorage.getItem('cat') || cat; } catch {} if (!CAT[cat]) cat = 'subsale';
 const size = (v, u) => Number(v).toLocaleString('en-MY') + ' ' + u, land = l => l.landAcres ? l.landAcres + t(' ekar', l.landAcres == 1 ? ' acre' : ' acres') : l.landArea ? size(l.landArea, t('kaki persegi', 'sq ft')) : '';
@@ -15,17 +15,17 @@ const ld = ls => ls.map((x, i) => [i || '', t(...x)]);
 // Filters work inside the category the visitor picked
 const F = ['ft', 'fs', 'fm', 'fb', 'fo'];
 function filters() {
-  const any = t('Semua', 'All'), types = TY.map(x => x[0]).concat(LIVE.map(l => l.type)).filter((x, i, a) => x && x !== 'Tanah' && a.indexOf(x) === i);
+  const any = t('Semua', 'All'), types = TY.map(x => x[0]).concat(LIVE.map(l => l.type)).filter((x, i, a) => x && a.indexOf(x) === i && /^Tanah/.test(x) === (cat === 'land'));
   put('ft', [['', any], ...types.map(x => [x, ty(x)])]);
   put('fs', [['', any], ...['Perak', 'Kuala Lumpur', 'Pulau Pinang'].concat(LIVE.map(l => l.state)).filter((x, i, a) => x && a.indexOf(x) === i).map(x => [x, x === 'Pulau Pinang' ? t(x, 'Penang') : x])]);
   put('fm', [['', t('Tiada had', 'No limit')], ...[150000, 200000, 300000, 500000, 800000, 1500000].map(n => [n, rm(n)])]); put('fb', [['', any], ...[1, 2, 3, 4, 5].map(n => [n, n + '+'])]);
   put('fo', [['', t('Terkini', 'Latest')], ['lo', t('Harga: rendah ke tinggi', 'Price: low to high')], ['hi', t('Harga: tinggi ke rendah', 'Price: high to low')]]);
 }
 function draw() {
-  const v = Object.fromEntries(F.map(i => [i, cat === 'land' && (i === 'ft' || i === 'fb') ? '' : $(i).value])), q = $('fq').value.trim().toLowerCase(), all_ = LIVE.filter(l => catOf(l) === cat);
+  const v = Object.fromEntries(F.map(i => [i, cat === 'land' && i === 'fb' ? '' : $(i).value])), q = $('fq').value.trim().toLowerCase(), all_ = LIVE.filter(l => catOf(l) === cat);
   let L = all_.filter(l => (!v.ft || l.type === v.ft) && (!v.fs || l.state === v.fs) && (!v.fm || (l.price && l.price <= +v.fm)) && (!v.fb || l.beds >= +v.fb) && (!q || [l.id, l.title, l.titleEn, l.location, l.state, l.desc, l.descEn, l.near, l.nearEn].join(' ').toLowerCase().includes(q)));
   if (v.fo) L = [...L].sort((a, b) => ((a.price || 1e12) - (b.price || 1e12)) * (v.fo === 'lo' ? 1 : -1));
-  const on = !!(q || v.ft || v.fs || v.fm || v.fb); $('clr').hidden = !on; $('flt').hidden = !all_.length; $('l-ft').hidden = $('l-fb').hidden = cat === 'land';
+  const on = !!(q || v.ft || v.fs || v.fm || v.fb); $('clr').hidden = !on; $('flt').hidden = !all_.length; $('l-fb').hidden = cat === 'land';
   const name = t(...CAT[cat]).toLowerCase(); $('cnt').textContent = all_.length ? (L.length === 1 ? t(`1 pilihan ${name}`, `1 ${name} listing`) : t(`${L.length} pilihan ${name}`, `${L.length} ${name} listings`)) : '';
   $('ls').innerHTML = L.map(card).join('') || `<div class="none"><h3>${on ? t('Tiada hartanah yang sepadan', 'No properties match your criteria') : cat === 'new' ? t('Belum ada projek baharu disenaraikan', 'No new projects are listed yet') : t('Senarai sedang dikemas kini', 'Listings are being updated')}</h3><p>${t('Nyatakan keperluan anda dan saya akan maklumkan apabila ada hartanah yang sesuai.', 'Share your requirements and I will inform you when a suitable property becomes available.')}</p><a class="btn" href="#cari">${t('Hantar pertanyaan', 'Submit an enquiry')}</a></div>`;
 }
