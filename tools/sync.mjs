@@ -43,7 +43,7 @@ if (hq) {
   for (const l of S.listings) {
     const r = byId[l.id], d = r?.data, land = l.landAcres ? Math.round(l.landAcres * 43560) : l.landArea, w = { title: l.title || l.titleEn, purpose: l.purpose === 'Rent' ? 'Rent' : 'Sale', location: (l.location || '').split(',')[0].trim(), state: l.state === 'Pulau Pinang' ? 'Penang' : l.state, price: l.price, tenure: l.tenure, restriction: RS[l.status], beds: l.beds, baths: l.baths, builtUp: l.builtUp, landArea: land, amenities: l.near, desc: l.desc, web: shown(l) ? 'Live on website' : 'Not on website', category: l.cat === 'land' || /^Tanah/.test(l.type) ? 'Land' : l.cat === 'new' ? 'New project' : 'Subsale' };
     if (!(d && l.type === 'Tanah' && /land/i.test(d.type || ''))) w.type = TY[l.type];
-    const c = {}; for (const k in w) if (w[k] != null && w[k] !== '' && !same(d?.[k], w[k])) c[k] = w[k];
+    w.titleEn = l.titleEn; const c = {}; for (const k in w) if (w[k] != null && w[k] !== '' && !same(d?.[k], w[k])) c[k] = w[k];
     const cur = d?.status || 'Available', want = l.show === 'Sold' ? (l.purpose === 'Rent' ? 'Rented' : 'Sold') : l.show === 'Reserved' ? 'Reserved' : 'Available';
     if (!d) c.status = want; else if (l.show !== 'Hidden' && cur !== want) { if (['Available', 'Reserved'].includes(cur) || (cur === 'Booked' && l.show === 'Sold')) c.status = want; else if (!(cur === 'Booked' && want === 'Reserved')) plan.notes.push(`${l.id}: HQ says ${cur}, the website says ${want}. Left as it is.`); }
     if (needCopy(l).length) throw new Error(`Copy these photos to HQ first: ${needCopy(l).join(', ')}`);

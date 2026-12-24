@@ -133,7 +133,7 @@ paint(); setCat(cat); route(); addEventListener('hashchange', route);
   const em = await use('embed'); em?.emit?.({ type: 'listings', listings: LIVE.map(({ photos, ...x }) => ({ ...x, photos: photos?.length || 0 })) });
   if (em?.input?.()?.admin) { // opened inside Abang Syamirul HQ, which also chooses the screen language
     window.HQLANG = em.input().lang; if (location.hash !== '#admin') history.replaceState(null, '', '#admin');
-    em.onInput?.(x => { window.HQLANG = x?.lang; window.HQBM?.set(x?.lang === 'bm', [$('admin'), document.getElementById('adg')].filter(Boolean)); });
+    em.onInput?.(x => { window.HQLANG = x?.lang; window.HQPAGE?.(); window.HQBM?.set(x?.lang === 'bm', [$('admin'), document.getElementById('adg')].filter(Boolean)); });
   }
   const u = await use('user'); boss = !!(await u?.canEdit?.()); if (boss) { $('adl').hidden = false; try { if (sessionStorage.getItem('adm')) { sessionStorage.removeItem('adm'); if (location.hash !== '#admin') { location.hash = 'admin'; return; } } } catch {} route(); }
 })();
