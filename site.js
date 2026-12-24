@@ -101,11 +101,13 @@ addEventListener('scroll', scroll, { passive: true });
 if (!calm && 'IntersectionObserver' in window) { const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('seen'); io.unobserve(e.target); } }), { rootMargin: '0px 0px -8% 0px' }); all('main .no, main h2:not(#say), .cat, .svs, .fr, .out, .who, .big').forEach(e => { e.classList.add('rv'); io.observe(e); }); }
 // The opening photographs change every five seconds, in step with the floating cards
 const P = all('#bg img'), G = all('#float .gl'); let now = 0, play = !calm, hold = false;
-const go = i => { now = (i + P.length) % P.length; P.forEach((x, k) => x.classList.toggle('on', k === now)); G.forEach((x, k) => k === now ? x.setAttribute('aria-current', 'true') : x.removeAttribute('aria-current')); const f = $('float'), c = G[now]; f.scrollTo({ left: c.offsetLeft - f.offsetLeft - 18, behavior: calm ? 'auto' : 'smooth' }); };
+const mark = c => { G.forEach(x => x === c ? x.setAttribute('aria-current', 'true') : x.removeAttribute('aria-current')); if (c) $('float').scrollTo({ left: c.offsetLeft - $('float').offsetLeft - 18, behavior: calm ? 'auto' : 'smooth' }); };
+const go = i => { now = (i + P.length) % P.length; P.forEach((x, k) => x.classList.toggle('on', k === now)); mark(G.find(c => c.dataset.l === P[now].dataset.of)); };
+if (P.length) mark(G.find(c => c.dataset.l === P[0].dataset.of));
 if (P.length > 1) {
   const show = () => { $('pp').textContent = play ? '❚❚' : '▶'; $('pp').setAttribute('aria-label', play ? t('Hentikan gerakan', 'Pause motion') : t('Mainkan gerakan', 'Play motion')); $('site').classList.toggle('still', !play); };
   $('pp').onclick = () => { play = !play; show(); };
-  G.forEach((c, i) => { for (const a of ['pointerenter', 'focus']) c.addEventListener(a, () => { hold = true; go(i); }); for (const a of ['pointerleave', 'blur']) c.addEventListener(a, () => { hold = false; }); });
+  G.forEach(c => { for (const a of ['pointerenter', 'focus']) c.addEventListener(a, () => { hold = true; const k = P.findIndex(x => x.dataset.of === c.dataset.l); if (k >= 0) go(k); else mark(c); }); for (const a of ['pointerleave', 'blur']) c.addEventListener(a, () => { hold = false; }); });
   setInterval(() => { if (play && !hold && scrollY < innerHeight * .7 && !document.hidden && !$('dlg').open) go(now + 1); }, 5000); show();
 }
 // Gallery: a second copy of the photographs lets the strip loop without a seam

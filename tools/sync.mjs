@@ -15,7 +15,7 @@ const map = fs.existsSync(path.join(IN, 'map.json')) ? JSON.parse(rd('map.json')
 const needCopy = l => { const d = byId[l.id]?.data, P = l.photos || []; return d && (same(d.webPhotos, P) || (!d.webPhotos && (d.photos || []).length === P.length)) ? [] : P.filter(p => !map[p]); };
 
 if (mode === 'plan') {
-  const git = [...new Set(S.listings.filter(shown).flatMap(l => l.photos || []).map(blob).filter(Boolean))].filter(i => !fs.existsSync(path.join(ROOT, 'photos', i + '.jpg')));
+  const git = [...new Set([...S.listings.filter(shown).flatMap(l => l.photos || []), ...(S.slides || [])].map(blob).filter(Boolean))].filter(i => !fs.existsSync(path.join(ROOT, 'photos', i + '.jpg')));
   const cp = hq ? [...new Set(S.listings.flatMap(needCopy))] : [];
   console.log(JSON.stringify({ listings: S.listings.map(l => `${l.id} ${l.show || 'Available'} ${l.price || ''} ${l.title}`), savePhotosToGitHub: git, copyPhotosToHQ: { ids: cp.map(blob).filter(Boolean), paths: cp.filter(p => !blob(p)) } }, null, 1)); process.exit();
 }
@@ -23,13 +23,14 @@ if (mode === 'plan') {
 // 1. This GitHub site
 const U = 'https://abangsyamirul.github.io/abzsolutions/', I = S.info, D = `Projek baharu, subsale dan tanah di ${I.areaMs}. Lihat hartanah terkini dan WhatsApp Abang Syamirul, ${I.phone}.`, esc = s => s.replace(/[&"<>]/g, c => '&#' + c.charCodeAt(0) + ';');
 const head = [['name="description"', D], ['property="og:type"', 'website'], ['property="og:title"', 'Abang Syamirul Hartanah | ABZ Solutions'], ['property="og:description"', D], ['property="og:url"', U], ['property="og:image"', U + 'photos/share.jpg?v=6'], ['property="og:image:width"', '1200'], ['property="og:image:height"', '630'], ['name="twitter:card"', 'summary_large_image']].map(([k, v]) => `<meta ${k} content="${esc(v)}">`).join('\n') + `\n<link rel="canonical" href="${U}">`;
-const G = { ...S, listings: S.listings.filter(shown).map(l => ({ ...l, photos: (l.photos || []).map(p => blob(p) ? `photos/${blob(p)}.jpg` : p) })) };
-const lost = G.listings.flatMap(l => l.photos).filter(p => !fs.existsSync(path.join(ROOT, p))); if (lost.length) throw new Error('Photos missing from the GitHub folder: ' + lost.join(', '));
+const local = p => blob(p) ? `photos/${blob(p)}.jpg` : p;
+const G = { ...S, ...(S.slides ? { slides: S.slides.map(local) } : {}), listings: S.listings.filter(shown).map(l => ({ ...l, photos: (l.photos || []).map(local) })) };
+const lost = [...G.listings.flatMap(l => l.photos), ...(G.slides || [])].filter(p => !fs.existsSync(path.join(ROOT, p))); if (lost.length) throw new Error('Photos missing from the GitHub folder: ' + lost.join(', '));
 const css = rd('site.css'), js = rd('site.js'), v = s => createHash('sha256').update(s).digest('hex').slice(0, 10);
 let h = PAGE(G); const n = h.length; h = h.replace(/<meta name="claude:search"[^>]*>/, () => head); if (h.length === n) throw new Error('The page template has changed. Nothing was written.');
 h = h.replace(/<a href="#admin"[^>]*>[^<]*<\/a>/, '').replace(/<script type="module">[\s\S]*?<\/script>\n/, '').replace('href="site.css"', `href="site.css?v=${v(css)}"`).replace('src="site.js"', `src="site.js?v=${v(js)}"`);
 fs.writeFileSync(path.join(ROOT, 'index.html'), h); fs.writeFileSync(path.join(ROOT, 'site.css'), css); fs.writeFileSync(path.join(ROOT, 'site.js'), js);
-const used = new Set(G.listings.flatMap(l => l.photos)); for (const f of fs.readdirSync(path.join(ROOT, 'photos'))) if (/^[0-9a-f]{16,64}\.jpg$/.test(f) && !used.has('photos/' + f)) fs.unlinkSync(path.join(ROOT, 'photos', f));
+const used = new Set([...G.listings.flatMap(l => l.photos), ...(G.slides || [])]); for (const f of fs.readdirSync(path.join(ROOT, 'photos'))) if (/^[0-9a-f]{16,64}\.jpg$/.test(f) && !used.has('photos/' + f)) fs.unlinkSync(path.join(ROOT, 'photos', f));
 
 // 2. The private HQ records. Owner details, authority, terms, notes and deals are never touched.
 const out = path.join(IN, 'out'); fs.rmSync(out, { recursive: true, force: true }); fs.mkdirSync(out, { recursive: true }); const plan = { propertyHQ: [], hqAbangSyamirul: [], notes: [] };
