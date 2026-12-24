@@ -115,7 +115,7 @@ if (roll && !calm) { for (const a of [...roll.children]) { const c = a.cloneNode
 let boss = false, adm;
 function route() {
   const k = location.hash.slice(1), a = k === 'admin' && boss; $('site').hidden = a; $('admin').hidden = !a;
-  if (a) { if (!adm) { adm = true; const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = 'admin.css'; document.head.append(css); let p = Promise.resolve(); for (const f of ['template.js', 'admin.js']) p = p.then(() => new Promise((y, n) => { const s = document.createElement('script'); s.src = f; s.onload = y; s.onerror = n; document.body.append(s); })); p.catch(() => { $('admin').textContent = 'The admin page did not load. Reload and try again.'; }); } scrollTo(0, 0); }
+  if (a) { if (!adm) { adm = true; const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = 'admin.css'; document.head.append(css); let p = Promise.resolve(); for (const f of ['template.js', 'bm.js', 'admin.js']) p = p.then(() => new Promise((y, n) => { const s = document.createElement('script'); s.src = f; s.onload = y; s.onerror = n; document.body.append(s); })); p.catch(() => { $('admin').textContent = 'The admin page did not load. Reload and try again.'; }); } scrollTo(0, 0); }
   else if (HASH[k]) { setCat(HASH[k]); $('listing').scrollIntoView(); }
   else if (LIVE.some(l => l.id.toLowerCase() === k)) { setCat(catOf(LIVE.find(l => l.id.toLowerCase() === k))); detail(k); }
 }
@@ -123,7 +123,10 @@ paint(); setCat(cat); route(); addEventListener('hashchange', route);
 (async () => {
   const use = n => window.claude?.use ? window.claude.use(n).catch(() => null) : null;
   const em = await use('embed'); em?.emit?.({ type: 'listings', listings: LIVE.map(({ photos, ...x }) => ({ ...x, photos: photos?.length || 0 })) });
-  if (em?.input?.()?.admin && location.hash !== '#admin') history.replaceState(null, '', '#admin'); // opened inside Property HQ
+  if (em?.input?.()?.admin) { // opened inside Abang Syamirul HQ, which also chooses the screen language
+    window.HQLANG = em.input().lang; if (location.hash !== '#admin') history.replaceState(null, '', '#admin');
+    em.onInput?.(x => { window.HQLANG = x?.lang; window.HQBM?.set(x?.lang === 'bm', [$('admin'), document.getElementById('adg')].filter(Boolean)); });
+  }
   const u = await use('user'); boss = !!(await u?.canEdit?.()); if (boss) { $('adl').hidden = false; try { if (sessionStorage.getItem('adm')) { sessionStorage.removeItem('adm'); if (location.hash !== '#admin') { location.hash = 'admin'; return; } } } catch {} route(); }
 })();
 }
