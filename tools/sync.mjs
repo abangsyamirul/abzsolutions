@@ -22,7 +22,7 @@ if (mode === 'plan') {
 
 // 1. This GitHub site
 const U = 'https://abangsyamirul.github.io/abzsolutions/', I = S.info, D = `Projek baharu, subsale dan tanah di ${I.areaMs}. Lihat hartanah terkini dan WhatsApp Abang Syamirul, ${I.phone}.`, esc = s => s.replace(/[&"<>]/g, c => '&#' + c.charCodeAt(0) + ';');
-const head = [['name="description"', D], ['property="og:type"', 'website'], ['property="og:title"', 'Abang Syamirul Hartanah | ABZ Solutions'], ['property="og:description"', D], ['property="og:url"', U], ['property="og:image"', U + 'photos/share.jpg?v=4'], ['property="og:image:width"', '1200'], ['property="og:image:height"', '630'], ['name="twitter:card"', 'summary_large_image']].map(([k, v]) => `<meta ${k} content="${esc(v)}">`).join('\n') + `\n<link rel="canonical" href="${U}">`;
+const head = [['name="description"', D], ['property="og:type"', 'website'], ['property="og:title"', 'Abang Syamirul Hartanah | ABZ Solutions'], ['property="og:description"', D], ['property="og:url"', U], ['property="og:image"', U + 'photos/share.jpg?v=5'], ['property="og:image:width"', '1200'], ['property="og:image:height"', '630'], ['name="twitter:card"', 'summary_large_image']].map(([k, v]) => `<meta ${k} content="${esc(v)}">`).join('\n') + `\n<link rel="canonical" href="${U}">`;
 const G = { ...S, listings: S.listings.filter(shown).map(l => ({ ...l, photos: (l.photos || []).map(p => blob(p) ? `photos/${blob(p)}.jpg` : p) })) };
 const lost = G.listings.flatMap(l => l.photos).filter(p => !fs.existsSync(path.join(ROOT, p))); if (lost.length) throw new Error('Photos missing from the GitHub folder: ' + lost.join(', '));
 const css = rd('site.css'), js = rd('site.js'), v = s => createHash('sha256').update(s).digest('hex').slice(0, 10);
