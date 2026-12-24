@@ -98,7 +98,7 @@ const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const scroll = () => { const y = scrollY; $('hd').classList.toggle('solid', y > 40); $('stick').classList.toggle('up', y > innerHeight * .6); const s = $('say'), r = s.getBoundingClientRect(), p = calm ? 1 : Math.min(1, Math.max(0, (innerHeight * .9 - r.top) / (innerHeight * .55))), w = s.children; for (let i = 0; i < w.length; i++) w[i].classList.toggle('lit', i < p * w.length); };
 function words() { const s = $('say'); s.innerHTML = s.textContent.split(' ').map(w => `<span>${h(w)}</span>`).join(' '); scroll(); }
 addEventListener('scroll', scroll, { passive: true });
-if (!calm && 'IntersectionObserver' in window) { const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('seen'); io.unobserve(e.target); } }), { rootMargin: '0px 0px -8% 0px' }); all('main .no, main h2:not(#say), .cat, .pans, .fr, .out, .who, .big').forEach(e => { e.classList.add('rv'); io.observe(e); }); }
+if (!calm && 'IntersectionObserver' in window) { const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('seen'); io.unobserve(e.target); } }), { rootMargin: '0px 0px -8% 0px' }); all('main .no, main h2:not(#say), .cat, .svs, .fr, .out, .who, .big').forEach(e => { e.classList.add('rv'); io.observe(e); }); }
 // The opening photographs change every five seconds, in step with the floating cards
 const P = all('#bg img'), G = all('#float .gl'); let now = 0, play = !calm, hold = false;
 const go = i => { now = (i + P.length) % P.length; P.forEach((x, k) => x.classList.toggle('on', k === now)); G.forEach((x, k) => k === now ? x.setAttribute('aria-current', 'true') : x.removeAttribute('aria-current')); const f = $('float'), c = G[now]; f.scrollTo({ left: c.offsetLeft - f.offsetLeft - 18, behavior: calm ? 'auto' : 'smooth' }); };
@@ -111,9 +111,6 @@ if (P.length > 1) {
 // Gallery: a second copy of the photographs lets the strip loop without a seam
 const roll = $('roll')?.firstElementChild;
 if (roll && !calm) { for (const a of [...roll.children]) { const c = a.cloneNode(true); c.tabIndex = -1; c.setAttribute('aria-hidden', 'true'); roll.append(c); } roll.parentElement.classList.add('go'); roll.style.animationDuration = roll.children.length * 4 + 's'; }
-// Service panels open on pointer, tap or keyboard
-const pans = all('.pan'), open = p => pans.forEach(x => x.classList.toggle('on', x === p)); pans.forEach(p => { for (const a of ['pointerenter', 'focusin', 'click']) p.addEventListener(a, () => open(p)); });
-
 // Owner only: the admin link and page. Everyone else never sees or loads them.
 let boss = false, adm;
 function route() {
