@@ -42,17 +42,18 @@ const card = l => { const p = src(l.photos?.[0]); return `<button type="button" 
 function detail(id) {
   const l = LIVE.find(x => x.id.toLowerCase() === id); if (!l) return; const P = (l.photos || []).map(src).filter(Boolean), ti = t(l.title, l.titleEn);
   const sp = [[t('Jenis', 'Type'), ty(l.type)], [t('Bilik tidur', 'Bedrooms'), l.beds], [t('Bilik air', 'Bathrooms'), l.baths], [t('Keluasan binaan', 'Built-up area'), l.builtUp && size(l.builtUp, t('kaki persegi', 'sq ft'))], [t('Keluasan tanah', 'Land area'), land(l)], [t('Pegangan', 'Tenure'), l.tenure && t(l.tenure === 'Freehold' ? 'Hak milik kekal' : l.tenure === 'Leasehold' ? 'Pajakan' : l.tenure, l.tenure)], [t('Status tanah', 'Land status'), t(l.status, l.statusEn)], [t('Rujukan', 'Reference'), l.id]].filter(x => x[1]);
-  $('dlg').innerHTML = `<div class="dt"><div class="gal"><div class="strip" tabindex="0" role="group" aria-label="${h(t('Gambar', 'Photographs'))}">${P.map((u, i) => `<img src="${h(u)}" alt="${h(ti)} (${i + 1}/${P.length})"${i ? ' loading="lazy"' : ''}>`).join('')}</div>${P.length > 1 ? `<button class="nv" type="button" data-d="-1" aria-label="${t('Gambar sebelumnya', 'Previous photograph')}">‹</button><button class="nv" type="button" data-d="1" aria-label="${t('Gambar seterusnya', 'Next photograph')}">›</button><span class="ct">1 / ${P.length}</span>` : ''}</div><div class="inf"><button type="button" class="txt x">${t('Tutup', 'Close')}</button><p class="price">${price(l)}</p><h2 id="dh">${h(ti)}</h2><p class="meta">${h(l.location)}</p><dl class="spec">${sp.map(x => `<dt>${h(x[0])}</dt><dd>${h(x[1])}</dd>`).join('')}</dl><p>${h(t(l.desc, l.descEn))}</p>${l.near ? `<p>${h(t(l.near, l.nearEn))}</p>` : ''}<button type="button" class="btn" data-call="${h(l.id)}">${t('Tanya tentang hartanah ini', 'Enquire about this property')}</button></div></div>`;
+  $('dlg').innerHTML = `<div class="dt"><div class="gal"><div class="strip" tabindex="0" role="group" aria-label="${h(t('Gambar', 'Photographs'))}">${P.map((u, i) => `<img src="${h(u)}" alt="${h(ti)} (${i + 1}/${P.length})"${i ? ' loading="lazy"' : ''}>`).join('')}</div>${P.length > 1 ? `<button class="nv" type="button" data-d="-1" aria-label="${t('Gambar sebelumnya', 'Previous photograph')}">‹</button><button class="nv" type="button" data-d="1" aria-label="${t('Gambar seterusnya', 'Next photograph')}">›</button><span class="ct">1 / ${P.length}</span>` : ''}</div><div class="inf"><button type="button" class="txt x">${t('Tutup', 'Close')}</button><p class="price">${price(l)}</p><h2 id="dh">${h(ti)}</h2><p class="meta">${h(l.location)}</p><dl class="spec">${sp.map(x => `<dt>${h(x[0])}</dt><dd>${h(x[1])}</dd>`).join('')}</dl><p>${h(t(l.desc, l.descEn))}</p>${l.near ? `<p>${h(t(l.near, l.nearEn))}</p>` : ''}<button type="button" class="btn" data-ask="${h(l.id)}">${t('Tanya tentang hartanah ini', 'Enquire about this property')}</button></div></div>`;
   $('dlg').setAttribute('aria-labelledby', 'dh'); if (!$('dlg').open) $('dlg').showModal();
 }
 
 // Enquiry and calculator
 const W = { beli: ['Saya ingin membeli hartanah.', 'I would like to buy a property.'], jual: ['Saya ingin menjual hartanah saya.', 'I would like to sell my property.'], refinance: ['Saya ingin membuat pembiayaan semula (refinance) hartanah saya.', 'I would like to refinance my property.'], nasihat: ['Saya ingin mendapatkan nasihat berkaitan hartanah.', 'I would like to seek advice on a property matter.'] };
+let asked = null; // the listing a visitor pressed "Enquire" on
 function msg() {
   const w = document.querySelector('[name=want]:checked').value, own = w === 'jual', re = w === 'refinance', buy = w === 'beli', g = i => $(i).value.trim(), pick = (i, a) => $(i).value ? t(...a[+$(i).value]) : ''; all('.q').forEach(e => e.hidden = !buy);
   $('al').textContent = own || re ? t('Lokasi hartanah', 'Property location') : t('Kawasan pilihan', 'Preferred area');
   $('bl').textContent = re ? t('Baki pinjaman (RM)', 'Outstanding loan (RM)') : own ? t('Harga diminta (RM)', 'Asking price (RM)') : t('Bajet (RM)', 'Budget (RM)');
-  const m = [t('Salam Abang Syamirul,', 'Dear Abang Syamirul,'), (g('nm') ? t(`Nama saya ${g('nm')}. `, `My name is ${g('nm')}. `) : '') + t(...W[w]), $('ty').value && t('Jenis hartanah: ', 'Property type: ') + ty($('ty').value), g('ar') && (own || re ? t('Lokasi: ', 'Location: ') : t('Kawasan: ', 'Area: ')) + g('ar'), num(g('bu')) && $('bl').textContent.replace(' (RM)', '') + ': ' + rm(num(g('bu'))), buy && pick('py', PY) && t('Pembiayaan: ', 'Financing: ') + pick('py', PY), buy && pick('wh', WH) && t('Jangka masa: ', 'Timeframe: ') + pick('wh', WH), t('Terima kasih.', 'Thank you.')].filter(Boolean).join('\n');
+  const m = [t('Salam Abang Syamirul,', 'Dear Abang Syamirul,'), (g('nm') ? t(`Nama saya ${g('nm')}. `, `My name is ${g('nm')}. `) : '') + t(...W[w]), w === 'beli' && asked && t('Hartanah: ', 'Property: ') + t(asked.title, asked.titleEn) + ' (' + asked.id + ')', $('ty').value && t('Jenis hartanah: ', 'Property type: ') + ty($('ty').value), g('ar') && (own || re ? t('Lokasi: ', 'Location: ') : t('Kawasan: ', 'Area: ')) + g('ar'), num(g('bu')) && $('bl').textContent.replace(' (RM)', '') + ': ' + rm(num(g('bu'))), buy && pick('py', PY) && t('Pembiayaan: ', 'Financing: ') + pick('py', PY), buy && pick('wh', WH) && t('Jangka masa: ', 'Timeframe: ') + pick('wh', WH), t('Terima kasih.', 'Thank you.')].filter(Boolean).join('\n');
   $('pv').textContent = m;
   // No consent, no WhatsApp link: the button cannot be opened any other way either
   if ($('ck').checked) $('go').href = wa(m); else $('go').removeAttribute('href');
@@ -68,7 +69,7 @@ $('go').addEventListener('click', e => {
   if (d.length < 9 || d.length > 15) return stop('ph', t('Sila isi nombor telefon yang sah.', 'Please enter a valid phone number.'));
   if (!$('ck').checked) return stop('ck', t('Sila tandakan kotak persetujuan.', 'Please tick the consent box.'));
   er(''); const want = document.querySelector('[name=want]:checked').value, buy = want === 'beli', pk = (i, a) => buy && $(i).value ? a[+$(i).value][0] : '';
-  const q = new URLSearchParams({ name: g('nm'), phone: g('ph'), want, type: $('ty').value, area: g('ar'), budget: num(g('bu')) || '', pay: pk('py', PY), when: pk('wh', WH), lang: en ? 'EN' : 'BM', consent: 'yes', website: g('hp') }), k = q.toString();
+  const q = new URLSearchParams({ name: g('nm'), phone: g('ph'), want, type: $('ty').value, area: [buy && asked && asked.id, g('ar')].filter(Boolean).join(' · '), budget: num(g('bu')) || '', pay: pk('py', PY), when: pk('wh', WH), lang: en ? 'EN' : 'BM', consent: 'yes', website: g('hp') }), k = q.toString();
   if (k === sent) return; sent = k;
   const bad = () => { sent = ''; er(t('Maklumat anda tidak dapat disimpan. Sila tekan hantar di WhatsApp supaya saya menerima mesej anda.', 'Your details could not be saved. Please press send in WhatsApp so that I receive your message.')); };
   const post = b => fetch(LEADS, { method: 'POST', body: b, keepalive: true }).then(r => r.json());
@@ -97,14 +98,18 @@ D.addEventListener('close', () => { if (/^#as-/.test(location.hash)) history.rep
 const M = $('menu'), B = $('mn'), menu = o => { M.classList.toggle('open', o); B.setAttribute('aria-expanded', o); $('hd').classList.toggle('open', o); document.body.classList.toggle('lock', o); };
 B.onclick = () => menu(!M.classList.contains('open'));
 
-// "View my number": every contact button opens the same small window, with a message ready for what was asked about
-function showNumber(about) {
-  const l = LIVE.find(x => x.id === about), [shown, digits] = contact();
-  const m = l ? t(`Salam Abang Syamirul,\nSaya berminat dengan ${l.title} (${l.id}). Adakah hartanah ini masih tersedia?`, `Dear Abang Syamirul,\nI am interested in ${t(l.title, l.titleEn)} (${l.id}). Is this property still available?`)
-    : about === 'owner' ? t('Salam Abang Syamirul,\nSaya ingin memasarkan hartanah saya.\nAlamat: \nJenis: \nKeluasan: \nHarga diminta: \nMasa lawatan: ', 'Dear Abang Syamirul,\nI would like to market my property.\nAddress: \nType: \nArea: \nAsking price: \nViewing times: ') : '';
-  $('callnum').textContent = shown; $('callwa').href = wa(m); $('calltel').href = 'tel:+' + digits; $('call').showModal();
+// The number is shown by one button only, in the About section
+function showNumber() {
+  const [shown, digits] = contact();
+  $('callnum').textContent = shown; $('callwa').href = wa(); $('calltel').href = 'tel:+' + digits; $('call').showModal();
 }
-document.addEventListener('click', e => { const b = e.target.closest('[data-call]'); if (b) { menu(false); showNumber(b.dataset.call); } });
+document.addEventListener('click', e => { if (e.target.closest('[data-call]')) showNumber(); });
+// Asking about a property, or offering one, goes to the enquiry form
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-ask]'); if (!b) return;
+  asked = LIVE.find(x => x.id === b.dataset.ask) || null; if ($('dlg').open) $('dlg').close();
+  document.querySelector(`[name=want][value=${b.dataset.ask === 'owner' ? 'jual' : 'beli'}]`).checked = true; msg(); $('cari').scrollIntoView(); if (matchMedia('(pointer:fine)').matches) $('nm').focus({ preventScroll: true });
+});
 $('callx').onclick = () => $('call').close(); $('call').addEventListener('click', e => { if (e.target === $('call')) $('call').close(); });
 $('call').addEventListener('close', () => { $('callnum').textContent = ''; $('callwa').removeAttribute('href'); $('calltel').removeAttribute('href'); });
  M.addEventListener('click', e => { if (e.target.closest('a')) menu(false); });
