@@ -1,8 +1,10 @@
 // Public behaviour: language, listing filters, details, enquiry, calculator. The owner's admin loads from admin.js.
 {
-const $ = i => document.getElementById(i), all = s => [...document.querySelectorAll(s)], S = JSON.parse($('state').textContent), WA = 'https://wa.me/' + S.info.wa;
+const $ = i => document.getElementById(i), all = s => [...document.querySelectorAll(s)], S = JSON.parse($('state').textContent);
+// The phone number is stored scrambled and is put on screen only when a visitor asks for it: [shown, digits]
+const contact = () => S.info.c ? atob(S.info.c).split('').reverse().join('').split('|') : [S.info.phone || '', S.info.wa || ''];
 let en = false; try { en = localStorage.getItem('lang') === 'en'; } catch {}
-const t = (b, e) => en ? (e || b) : (b || e), h = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';'), rm = n => 'RM ' + Math.round(n).toLocaleString('en-MY'), num = s => +String(s).replace(/[^\d.]/g, '') || 0, wa = m => WA + '?text=' + encodeURIComponent(m), src = p => /^(\/_blob\/|photos\/)[\w./-]+$/.test(p || '') ? p : '';
+const t = (b, e) => en ? (e || b) : (b || e), h = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';'), rm = n => 'RM ' + Math.round(n).toLocaleString('en-MY'), num = s => +String(s).replace(/[^\d.]/g, '') || 0, wa = m => 'https://wa.me/' + contact()[1] + (m ? '?text=' + encodeURIComponent(m) : ''), src = p => /^(\/_blob\/|photos\/)[\w./-]+$/.test(p || '') ? p : '';
 const TY = [['Teres', 'Terrace house'], ['Semi-D', 'Semi-detached house'], ['Banglo', 'Bungalow'], ['Rumah bandar', 'Townhouse'], ['Apartment / flat', 'Apartment / flat'], ['Kondominium', 'Condominium'], ['Tanah', 'Land'], ['Tanah pertanian', 'Agricultural land'], ['Tanah kediaman', 'Residential land'], ['Tanah komersial', 'Commercial land'], ['Tanah industri', 'Industrial land'], ['Kedai / pejabat', 'Shop / office'], ['Kilang / gudang', 'Factory / warehouse']];
 const PY = [['Belum dipilih', 'Not specified'], ['Pinjaman bank', 'Bank loan'], ['LPPSA', 'LPPSA'], ['Tunai', 'Cash']], WH = [['Belum dipilih', 'Not specified'], ['Secepat mungkin', 'As soon as possible'], ['Dalam 1–3 bulan', 'Within 1–3 months'], ['Dalam 3–6 bulan', 'Within 3–6 months'], ['Selepas 6 bulan', 'After 6 months']];
 const catOf = l => l.cat === 'land' || /^Tanah/.test(l.type) ? 'land' : l.cat === 'new' ? 'new' : 'subsale', CAT = { new: ['Projek baharu', 'New project'], subsale: ['Subsale', 'Subsale'], land: ['Tanah', 'Land'] }, HASH = { projek: 'new', subsale: 'subsale', tanah: 'land' };
@@ -40,7 +42,7 @@ const card = l => { const p = src(l.photos?.[0]); return `<button type="button" 
 function detail(id) {
   const l = LIVE.find(x => x.id.toLowerCase() === id); if (!l) return; const P = (l.photos || []).map(src).filter(Boolean), ti = t(l.title, l.titleEn);
   const sp = [[t('Jenis', 'Type'), ty(l.type)], [t('Bilik tidur', 'Bedrooms'), l.beds], [t('Bilik air', 'Bathrooms'), l.baths], [t('Keluasan binaan', 'Built-up area'), l.builtUp && size(l.builtUp, t('kaki persegi', 'sq ft'))], [t('Keluasan tanah', 'Land area'), land(l)], [t('Pegangan', 'Tenure'), l.tenure && t(l.tenure === 'Freehold' ? 'Hak milik kekal' : l.tenure === 'Leasehold' ? 'Pajakan' : l.tenure, l.tenure)], [t('Status tanah', 'Land status'), t(l.status, l.statusEn)], [t('Rujukan', 'Reference'), l.id]].filter(x => x[1]);
-  $('dlg').innerHTML = `<div class="dt"><div class="gal"><div class="strip" tabindex="0" role="group" aria-label="${h(t('Gambar', 'Photographs'))}">${P.map((u, i) => `<img src="${h(u)}" alt="${h(ti)} (${i + 1}/${P.length})"${i ? ' loading="lazy"' : ''}>`).join('')}</div>${P.length > 1 ? `<button class="nv" type="button" data-d="-1" aria-label="${t('Gambar sebelumnya', 'Previous photograph')}">‹</button><button class="nv" type="button" data-d="1" aria-label="${t('Gambar seterusnya', 'Next photograph')}">›</button><span class="ct">1 / ${P.length}</span>` : ''}</div><div class="inf"><button type="button" class="txt x">${t('Tutup', 'Close')}</button><p class="price">${price(l)}</p><h2 id="dh">${h(ti)}</h2><p class="meta">${h(l.location)}</p><dl class="spec">${sp.map(x => `<dt>${h(x[0])}</dt><dd>${h(x[1])}</dd>`).join('')}</dl><p>${h(t(l.desc, l.descEn))}</p>${l.near ? `<p>${h(t(l.near, l.nearEn))}</p>` : ''}<a class="btn" target="_blank" rel="noopener" href="${h(wa(t(`Salam Abang Syamirul,\nSaya berminat dengan ${l.title} (${l.id}). Adakah hartanah ini masih tersedia?`, `Dear Abang Syamirul,\nI am interested in ${ti} (${l.id}). Is this property still available?`)))}">${t('Tanya tentang hartanah ini', 'Enquire about this property')}</a></div></div>`;
+  $('dlg').innerHTML = `<div class="dt"><div class="gal"><div class="strip" tabindex="0" role="group" aria-label="${h(t('Gambar', 'Photographs'))}">${P.map((u, i) => `<img src="${h(u)}" alt="${h(ti)} (${i + 1}/${P.length})"${i ? ' loading="lazy"' : ''}>`).join('')}</div>${P.length > 1 ? `<button class="nv" type="button" data-d="-1" aria-label="${t('Gambar sebelumnya', 'Previous photograph')}">‹</button><button class="nv" type="button" data-d="1" aria-label="${t('Gambar seterusnya', 'Next photograph')}">›</button><span class="ct">1 / ${P.length}</span>` : ''}</div><div class="inf"><button type="button" class="txt x">${t('Tutup', 'Close')}</button><p class="price">${price(l)}</p><h2 id="dh">${h(ti)}</h2><p class="meta">${h(l.location)}</p><dl class="spec">${sp.map(x => `<dt>${h(x[0])}</dt><dd>${h(x[1])}</dd>`).join('')}</dl><p>${h(t(l.desc, l.descEn))}</p>${l.near ? `<p>${h(t(l.near, l.nearEn))}</p>` : ''}<button type="button" class="btn" data-call="${h(l.id)}">${t('Tanya tentang hartanah ini', 'Enquire about this property')}</button></div></div>`;
   $('dlg').setAttribute('aria-labelledby', 'dh'); if (!$('dlg').open) $('dlg').showModal();
 }
 
@@ -78,7 +80,6 @@ function paint() {
   document.documentElement.lang = en ? 'en' : 'ms'; $('lang').textContent = en ? 'BM' : 'EN'; $('lang').setAttribute('aria-label', en ? 'Tukar ke Bahasa Melayu' : 'Switch to English');
   all('#site [data-en]').forEach(e => { e.dataset.bm ??= e.textContent; e.textContent = en ? e.dataset.en : e.dataset.bm; });
   put('ty', [['', t('Semua jenis', 'Any type')], ...TY.map(x => [x[0], t(...x)])]); put('py', ld(PY)); put('wh', ld(WH));
-  $('ow').href = wa(t('Salam Abang Syamirul,\nSaya ingin memasarkan hartanah saya.\nAlamat: \nJenis: \nKeluasan: \nHarga diminta: \nMasa lawatan: ', 'Dear Abang Syamirul,\nI would like to market my property.\nAddress: \nType: \nArea: \nAsking price: \nViewing times: '));
   filters(); draw(); msg(); calc(); words();
 }
 $('lang').onclick = () => { en = !en; try { localStorage.setItem('lang', en ? 'en' : 'bm'); } catch {} paint(); };
@@ -94,7 +95,19 @@ D.addEventListener('close', () => { if (/^#as-/.test(location.hash)) history.rep
 
 // Menu on small screens, and the current section marked in it
 const M = $('menu'), B = $('mn'), menu = o => { M.classList.toggle('open', o); B.setAttribute('aria-expanded', o); $('hd').classList.toggle('open', o); document.body.classList.toggle('lock', o); };
-B.onclick = () => menu(!M.classList.contains('open')); M.addEventListener('click', e => { if (e.target.closest('a')) menu(false); });
+B.onclick = () => menu(!M.classList.contains('open'));
+
+// "View my number": every contact button opens the same small window, with a message ready for what was asked about
+function showNumber(about) {
+  const l = LIVE.find(x => x.id === about), [shown, digits] = contact();
+  const m = l ? t(`Salam Abang Syamirul,\nSaya berminat dengan ${l.title} (${l.id}). Adakah hartanah ini masih tersedia?`, `Dear Abang Syamirul,\nI am interested in ${t(l.title, l.titleEn)} (${l.id}). Is this property still available?`)
+    : about === 'owner' ? t('Salam Abang Syamirul,\nSaya ingin memasarkan hartanah saya.\nAlamat: \nJenis: \nKeluasan: \nHarga diminta: \nMasa lawatan: ', 'Dear Abang Syamirul,\nI would like to market my property.\nAddress: \nType: \nArea: \nAsking price: \nViewing times: ') : '';
+  $('callnum').textContent = shown; $('callwa').href = wa(m); $('calltel').href = 'tel:+' + digits; $('call').showModal();
+}
+document.addEventListener('click', e => { const b = e.target.closest('[data-call]'); if (b) { menu(false); showNumber(b.dataset.call); } });
+$('callx').onclick = () => $('call').close(); $('call').addEventListener('click', e => { if (e.target === $('call')) $('call').close(); });
+$('call').addEventListener('close', () => { $('callnum').textContent = ''; $('callwa').removeAttribute('href'); $('calltel').removeAttribute('href'); });
+ M.addEventListener('click', e => { if (e.target.closest('a')) menu(false); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && M.classList.contains('open')) { menu(false); B.focus(); } }); document.addEventListener('click', e => { if (!e.target.closest('header')) menu(false); });
 const seen = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) all('#menu a:not([data-cat])').forEach(a => { const y = a.getAttribute('href') === '#' + e.target.id; a.classList.toggle('on', y); y ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current'); }); }), { rootMargin: '-45% 0px -50%' });
 all('main section[id]').forEach(x => seen.observe(x));
