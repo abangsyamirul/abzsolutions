@@ -11,7 +11,7 @@ const PY = [['Belum dipilih', 'Not specified'], ['Pinjaman bank', 'Bank loan'], 
 const catOf = l => l.cat === 'land' || /^Tanah/.test(l.type) ? 'land' : l.cat === 'new' ? 'new' : 'subsale', CAT = { new: ['Projek baharu', 'New project'], subsale: ['Subsale', 'Subsale'], land: ['Tanah', 'Land'] }, HASH = { projek: 'new', subsale: 'subsale', tanah: 'land' };
 const LIVE = S.listings.filter(l => l.show !== 'Hidden' && l.show !== 'Sold' && l.purpose !== 'Rent'), ty = x => t(...(TY.find(y => y[0] === x) || [x, x]));
 let cat = 'subsale'; try { cat = sessionStorage.getItem('cat') || cat; } catch {} if (!CAT[cat]) cat = 'subsale';
-const size = (v, u) => Number(v).toLocaleString('en-MY') + ' ' + u, land = l => l.landAcres ? l.landAcres + t(' ekar', l.landAcres == 1 ? ' acre' : ' acres') : l.landArea ? size(l.landArea, t('kaki persegi', 'sq ft')) : '';
+const size = (v, u) => isNaN(v) ? String(v) : Number(v).toLocaleString('en-MY') + ' ' + u, land = l => l.landAcres ? l.landAcres + t(' ekar', l.landAcres == 1 ? ' acre' : ' acres') : l.landArea ? size(l.landArea, t('kaki persegi', 'sq ft')) : '';
 const put = (id, a) => { const e = $(id), v = e.value; e.innerHTML = a.map(([k, x]) => `<option value="${h(k)}">${h(x)}</option>`).join(''); e.value = a.some(x => String(x[0]) === v) ? v : a[0][0]; };
 const ld = ls => ls.map((x, i) => [i || '', t(...x)]);
 
