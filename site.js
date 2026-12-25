@@ -1,3 +1,4 @@
+if (window.top !== window.self) { document.documentElement.hidden = true; throw new Error('This site does not run inside a frame.'); }
 // Public behaviour: language, listing filters, details, enquiry, calculator. The owner's admin loads from admin.js.
 {
 const $ = i => document.getElementById(i), all = s => [...document.querySelectorAll(s)], S = JSON.parse($('state').textContent);

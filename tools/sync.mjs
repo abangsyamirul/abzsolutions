@@ -30,9 +30,14 @@ const found = (GOOGLE ? `\n<meta name="google-site-verification" content="${esc(
 const local = p => blob(p) ? `photos/${blob(p)}.jpg` : p;
 const G = { ...S, ...(S.slides ? { slides: S.slides.map(local) } : {}), listings: S.listings.filter(shown).map(l => ({ ...l, photos: (l.photos || []).map(local) })) };
 const lost = [...G.listings.flatMap(l => l.photos), ...(G.slides || [])].filter(p => !fs.existsSync(path.join(ROOT, p))); if (lost.length) throw new Error('Photos missing from the GitHub folder: ' + lost.join(', '));
-const css = rd('site.css'), js = rd('site.js'), v = s => createHash('sha256').update(s).digest('hex').slice(0, 10);
+// Security, for the public GitHub site only. The policy lets the browser run nothing but this site's own script and talk only to
+// the enquiry sheet; the guard stops another page from showing the site inside a frame (a common way to trick visitors).
+const POLICY = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://script.google.com https://script.googleusercontent.com; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'; worker-src 'none'; upgrade-insecure-requests";
+const GUARD = "if (window.top !== window.self) { document.documentElement.hidden = true; throw new Error('This site does not run inside a frame.'); }\n";
+const css = rd('site.css'), js = GUARD + rd('site.js'), v = s => createHash('sha256').update(s).digest('hex').slice(0, 10);
 let h = PAGE(G); const n = h.length; h = h.replace(/<meta name="claude:search"[^>]*>/, () => head); if (h.length === n) throw new Error('The page template has changed. Nothing was written.');
 h = h.replace(/<title>[^<]*<\/title>/, () => `<title>${esc(TITLE)}</title>`).replace('<link rel="canonical"', () => found.slice(1) + '\n<link rel="canonical"');
+h = h.replace('<meta charset="utf-8">', () => `<meta charset="utf-8">\n<meta http-equiv="Content-Security-Policy" content="${POLICY}">\n<meta name="referrer" content="strict-origin-when-cross-origin">`);
 h = h.replace(/<a href="#admin"[^>]*>[^<]*<\/a>/, '').replace(/<script type="module">[\s\S]*?<\/script>\n/, '').replace('href="site.css"', `href="site.css?v=${v(css)}"`).replace('src="site.js"', `src="site.js?v=${v(js)}"`);
 fs.writeFileSync(path.join(ROOT, 'index.html'), h); fs.writeFileSync(path.join(ROOT, 'site.css'), css); fs.writeFileSync(path.join(ROOT, 'site.js'), js);
 const used = new Set([...G.listings.flatMap(l => l.photos), ...(G.slides || [])]); for (const f of fs.readdirSync(path.join(ROOT, 'photos'))) if (/^[0-9a-f]{16,64}\.jpg$/.test(f) && !used.has('photos/' + f)) fs.unlinkSync(path.join(ROOT, 'photos', f));
