@@ -21,13 +21,18 @@ if (mode === 'plan') {
 }
 
 // 1. This GitHub site
-const U = 'https://abangsyamirul.github.io/abzsolutions/', I = S.info, D = `Projek baharu, subsale dan tanah di ${I.areaMs}. Lihat hartanah terkini dan hubungi Abang Syamirul.`, esc = s => s.replace(/[&"<>]/g, c => '&#' + c.charCodeAt(0) + ';');
+const U = 'https://abangsyamirul.github.io/abzsolutions/', I = S.info, live = S.listings.filter(shown), towns = [...new Set(live.map(l => (l.location || '').split(',')[0].trim()).filter(Boolean))].slice(0, 4).join(', '), D = `Rumah baharu, subsale dan tanah untuk dijual di ${towns || I.areaMs} dan sekitarnya. Abang Syamirul, ABZ Solutions | Maxxan Realty.`, esc = s => s.replace(/[&"<>]/g, c => '&#' + c.charCodeAt(0) + ';');
 const head = [['name="description"', D], ['property="og:type"', 'website'], ['property="og:title"', 'Abang Syamirul Hartanah | ABZ Solutions'], ['property="og:description"', D], ['property="og:url"', U], ['property="og:image"', U + 'photos/share.jpg?v=7'], ['property="og:image:width"', '1200'], ['property="og:image:height"', '630'], ['name="twitter:card"', 'summary_large_image']].map(([k, v]) => `<meta ${k} content="${esc(v)}">`).join('\n') + `\n<link rel="canonical" href="${U}">`;
+// What Google reads: the page title, who runs the site and the areas served. GOOGLE is the Search Console verification code.
+const GOOGLE = '', TITLE = `Abang Syamirul Hartanah | Rumah & Tanah Dijual${live.length && live.every(l => l.state === 'Perak') ? ' di Perak' : ''}`;
+const ABOUT = { '@context': 'https://schema.org', '@type': 'RealEstateAgent', name: 'Abang Syamirul Hartanah', alternateName: 'ABZ Solutions', url: U, image: U + 'photos/share.jpg', description: D, areaServed: String(I.areaMs || '').split(/,| dan /).map(x => x.trim()).filter(Boolean), memberOf: { '@type': 'Organization', name: 'Maxxan Realty' }, sameAs: Object.values(I.social || {}).filter(x => /^https:/.test(x)) };
+const found = (GOOGLE ? `\n<meta name="google-site-verification" content="${esc(GOOGLE)}">` : '') + `\n<script type="application/ld+json">${JSON.stringify(ABOUT).replace(/</g, '\\u003c')}</script>`;
 const local = p => blob(p) ? `photos/${blob(p)}.jpg` : p;
 const G = { ...S, ...(S.slides ? { slides: S.slides.map(local) } : {}), listings: S.listings.filter(shown).map(l => ({ ...l, photos: (l.photos || []).map(local) })) };
 const lost = [...G.listings.flatMap(l => l.photos), ...(G.slides || [])].filter(p => !fs.existsSync(path.join(ROOT, p))); if (lost.length) throw new Error('Photos missing from the GitHub folder: ' + lost.join(', '));
 const css = rd('site.css'), js = rd('site.js'), v = s => createHash('sha256').update(s).digest('hex').slice(0, 10);
 let h = PAGE(G); const n = h.length; h = h.replace(/<meta name="claude:search"[^>]*>/, () => head); if (h.length === n) throw new Error('The page template has changed. Nothing was written.');
+h = h.replace(/<title>[^<]*<\/title>/, () => `<title>${esc(TITLE)}</title>`).replace('<link rel="canonical"', () => found.slice(1) + '\n<link rel="canonical"');
 h = h.replace(/<a href="#admin"[^>]*>[^<]*<\/a>/, '').replace(/<script type="module">[\s\S]*?<\/script>\n/, '').replace('href="site.css"', `href="site.css?v=${v(css)}"`).replace('src="site.js"', `src="site.js?v=${v(js)}"`);
 fs.writeFileSync(path.join(ROOT, 'index.html'), h); fs.writeFileSync(path.join(ROOT, 'site.css'), css); fs.writeFileSync(path.join(ROOT, 'site.js'), js);
 const used = new Set([...G.listings.flatMap(l => l.photos), ...(G.slides || [])]); for (const f of fs.readdirSync(path.join(ROOT, 'photos'))) if (/^[0-9a-f]{16,64}\.jpg$/.test(f) && !used.has('photos/' + f)) fs.unlinkSync(path.join(ROOT, 'photos', f));
