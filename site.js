@@ -77,7 +77,36 @@ $('go').addEventListener('click', e => {
   // If the sheet does not know the refinance choice yet, save it as advice, marked Refinance
   post(q).then(r => { if (r.ok || want !== 'refinance') return r; q.set('want', 'nasihat'); q.set('area', ('Refinance. ' + g('ar')).trim()); return post(q); }).then(r => { if (!r.ok) bad(); }).catch(bad);
 });
-function calc() { const p = num($('cp').value), d = Math.min(90, Math.max(0, +$('cd').value || 0)), r = (+$('cr').value || 0) / 1200, n = Math.max(1, Math.min(35, +$('cy').value || 35)) * 12, l = p * (1 - d / 100), m = r ? l * r / (1 - (1 + r) ** (-n)) : l / n, i = m * n - l, s = l + i || 1; $('co').textContent = rm(m); $('cl').textContent = rm(l); $('ci').textContent = rm(i); $('ce').textContent = rm(p - l); $('b1').style.width = l / s * 100 + '%'; $('b2').style.width = i / s * 100 + '%'; }
+// Home loan calculator: monthly reducing balance. It never guesses: a box it cannot read shows a message, not a figure.
+// Prices may be typed as 350000, 350,000, 350.000, 350k or 1.2 juta
+function money(v) {
+  const m = String(v).trim().toLowerCase().replace(/^rm/, '').replace(/\s+/g, '').match(/^([\d.,]+)(k|ribu|j|jt|juta|m|mil|million)?$/); if (!m) return NaN;
+  let n = m[1];
+  if (/^\d{1,3}(,\d{3})+(\.\d+)?$/.test(n)) n = n.replace(/,/g, ''); else if (!m[2] && /^\d{1,3}(\.\d{3})+$/.test(n)) n = n.replace(/\./g, ''); else if (/^\d+,\d{1,2}$/.test(n)) n = n.replace(',', '.');
+  return /^\d+(\.\d+)?$/.test(n) ? Number(n) * (!m[2] ? 1 : /^(k|ribu)$/.test(m[2]) ? 1e3 : 1e6) : NaN;
+}
+const dec = v => { const n = String(v).trim().replace(/\s*%$/, '').replace(',', '.'); return /^(\d+(\.\d*)?|\.\d+)$/.test(n) ? Number(n) : NaN; };
+const rm2 = n => 'RM ' + n.toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+function calc() {
+  const p = money($('cp').value), d = dec($('cd').value), a = dec($('cr').value), y = dec($('cy').value);
+  const bad = !(p >= 10000 && p <= 1e9) ? ['cp', t('Masukkan harga penuh, contohnya 350,000 atau 350k.', 'Enter the full price, for example 350,000 or 350k.')]
+    : !(d >= 0 && d < 100) ? ['cd', t('Wang pendahuluan mestilah antara 0% hingga 99%.', 'The down payment must be from 0% to 99%.')]
+    : !(a >= 0 && a <= 15) ? ['cr', t('Masukkan kadar faedah antara 0% hingga 15%, contohnya 4.', 'Enter an interest rate from 0% to 15%, for example 4.')]
+    : !(y >= 1 && y <= 35 && Number.isInteger(y)) ? ['cy', t('Tempoh pinjaman mestilah 1 hingga 35 tahun.', 'The loan tenure must be 1 to 35 years.')] : null;
+  for (const k of ['cp', 'cd', 'cr', 'cy']) $(k).setAttribute('aria-invalid', bad?.[0] === k);
+  $('cerr').hidden = !bad; $('cerr').textContent = bad?.[1] || '';
+  $('cph').textContent = p >= 0 ? rm(p) : ''; $('cdh').textContent = p >= 0 && d >= 0 && d < 100 ? '= ' + rm(p * d / 100) : ''; $('cyh').textContent = y >= 1 && y <= 35 && Number.isInteger(y) ? t(`${y * 12} bulan`, `${y * 12} months`) : t('Maksimum 35 tahun', 'Maximum 35 years');
+  if (bad) { $('co').textContent = '—'; for (const k of ['cl', 'ci', 'ct', 'ce']) $(k).textContent = '—'; $('cfx').textContent = ''; $('csch').innerHTML = ''; $('b1').style.width = $('b2').style.width = '0'; return; }
+  const r = a / 1200, n = y * 12, down = p * d / 100, l = p - down, m = r ? l * r / (1 - (1 + r) ** -n) : l / n, total = m * n, i = total - l;
+  $('co').textContent = rm2(m); $('cl').textContent = rm(l); $('ci').textContent = rm(i); $('ct').textContent = rm(total); $('ce').textContent = rm(down);
+  $('b1').style.width = l / total * 100 + '%'; $('b2').style.width = i / total * 100 + '%';
+  $('cfx').textContent = t(`Pinjaman ${rm(l)} pada kadar ${a}% setahun (${a}% ÷ 12 setiap bulan), dibayar selama ${n} bulan. Ansuran = P × r ÷ (1 − (1 + r)^−n), dengan P ialah jumlah pinjaman, r kadar bulanan dan n bilangan bulan. Faedah dikira atas baki pinjaman yang tinggal setiap bulan.`, `A loan of ${rm(l)} at ${a}% a year (${a}% ÷ 12 each month), repaid over ${n} months. Instalment = P × r ÷ (1 − (1 + r)^−n), where P is the loan amount, r the monthly rate and n the number of months. Interest is charged each month on the balance still owed.`);
+  let bal = l, rows = '', pr = 0, it = 0;
+  for (let k = 1; k <= n; k++) { const x = bal * r; it += x; pr += m - x; bal -= m - x; if (k % 12 === 0 || k === n) { rows += `<tr><td>${Math.ceil(k / 12)}</td><td>${rm(pr)}</td><td>${rm(it)}</td><td>${rm(Math.max(0, bal))}</td></tr>`; pr = it = 0; } }
+  $('csch').innerHTML = rows;
+}
+// A price typed in short form is written out in full once the visitor leaves the box
+$('cp').addEventListener('blur', () => { const p = money($('cp').value); if (p >= 10000 && p <= 1e9) $('cp').value = Math.round(p).toLocaleString('en-MY'); });
 function paint() {
   document.documentElement.lang = en ? 'en' : 'ms'; $('lang').textContent = en ? 'BM' : 'EN'; $('lang').setAttribute('aria-label', en ? 'Tukar ke Bahasa Melayu' : 'Switch to English');
   all('#site [data-en]').forEach(e => { e.dataset.bm ??= e.textContent; e.textContent = en ? e.dataset.en : e.dataset.bm; });
