@@ -96,13 +96,13 @@ function calc() {
     : !dpRm && !(x >= 0 && x < 100) ? ['cd', t('Wang pendahuluan mestilah antara 0% hingga 99%.', 'The down payment must be from 0% to 99%.')]
     : dpRm && !(x >= 0 && (!priced || x < p)) ? ['cd', t('Wang pendahuluan mestilah kurang daripada harga hartanah.', 'The down payment must be less than the property price.')]
     : a !== null && !(a >= 0 && a <= 15) ? ['cr', t('Masukkan kadar faedah antara 0% hingga 15%, contohnya 4.', 'Enter an interest rate from 0% to 15%, for example 4.')]
-    : y !== 0 && !(y >= 1 && y <= 35 && Number.isInteger(y)) ? ['cy', t('Tempoh pinjaman mestilah 1 hingga 35 tahun.', 'The loan tenure must be 1 to 35 years.')] : null;
+    : y !== 0 && !(y >= 1 && y <= 40 && Number.isInteger(y)) ? ['cy', t('Tempoh pinjaman mestilah 1 hingga 40 tahun.', 'The loan tenure must be 1 to 40 years.')] : null;
   const wait = !bad && (!priced || a === null || !y);
   for (const k of ['cp', 'cd', 'cr', 'cy']) $(k).setAttribute('aria-invalid', bad?.[0] === k);
   $('cerr').hidden = !bad && !wait; $('cerr').textContent = bad ? bad[1] : wait ? t('Isi harga, kadar faedah dan tempoh pinjaman untuk melihat ansuran.', 'Fill in the price, interest rate and loan tenure to see the instalment.') : '';
   $('cph').textContent = priced ? rm(p) : '';
   $('cdh').textContent = !priced || !raw('cd') || bad?.[0] === 'cd' ? '' : dpRm ? t(`= ${+(x / p * 100).toFixed(2)}% daripada harga`, `= ${+(x / p * 100).toFixed(2)}% of the price`) : '= ' + rm(down);
-  $('cyh').textContent = y >= 1 && y <= 35 && Number.isInteger(y) ? t(`${y * 12} bulan`, `${y * 12} months`) : t('Maksimum 35 tahun', 'Maximum 35 years');
+  $('cyh').textContent = y >= 1 && y <= 40 && Number.isInteger(y) ? t(`${y * 12} bulan`, `${y * 12} months`) : t('Maksimum 40 tahun', 'Maximum 40 years');
   if (bad || wait) { $('co').textContent = bad ? '—' : rm2(0); for (const k of ['cl', 'ci', 'ct', 'ce']) $(k).textContent = bad ? '—' : rm(0); $('cfx').textContent = ''; $('csch').innerHTML = ''; $('b1').style.width = $('b2').style.width = '0'; return; }
   const r = a / 1200, n = y * 12, l = p - down, m = r ? l * r / (1 - (1 + r) ** -n) : l / n, total = m * n, i = total - l;
   $('co').textContent = rm2(m); $('cl').textContent = rm(l); $('ci').textContent = rm(i); $('ct').textContent = rm(total); $('ce').textContent = rm(down);
