@@ -87,17 +87,24 @@ function money(v) {
 }
 const dec = v => { const n = String(v).trim().replace(/\s*%$/, '').replace(',', '.'); return /^(\d+(\.\d*)?|\.\d+)$/.test(n) ? Number(n) : NaN; };
 const rm2 = n => 'RM ' + n.toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+let dpRm = false, kept = null; // is the down payment in ringgit or %? kept holds the exact figure behind a rounded one after switching
 function calc() {
-  const p = money($('cp').value), d = dec($('cd').value), a = dec($('cr').value), y = dec($('cy').value);
-  const bad = !(p >= 10000 && p <= 1e9) ? ['cp', t('Masukkan harga penuh, contohnya 350,000 atau 350k.', 'Enter the full price, for example 350,000 or 350k.')]
-    : !(d >= 0 && d < 100) ? ['cd', t('Wang pendahuluan mestilah antara 0% hingga 99%.', 'The down payment must be from 0% to 99%.')]
-    : !(a >= 0 && a <= 15) ? ['cr', t('Masukkan kadar faedah antara 0% hingga 15%, contohnya 4.', 'Enter an interest rate from 0% to 15%, for example 4.')]
-    : !(y >= 1 && y <= 35 && Number.isInteger(y)) ? ['cy', t('Tempoh pinjaman mestilah 1 hingga 35 tahun.', 'The loan tenure must be 1 to 35 years.')] : null;
+  const raw = k => $(k).value.trim(), p = raw('cp') ? money(raw('cp')) : 0, x = !raw('cd') ? 0 : kept?.s === raw('cd') ? kept.v : (dpRm ? money : dec)(raw('cd')), a = raw('cr') ? dec(raw('cr')) : null, y = raw('cy') ? dec(raw('cy')) : 0;
+  const priced = p >= 10000 && p <= 1e9, down = dpRm ? x : p * x / 100;
+  // An empty or zero box is simply not filled in yet; only something that cannot be right gets a message
+  const bad = p !== 0 && !priced ? ['cp', t('Masukkan harga penuh, contohnya 350,000 atau 350k.', 'Enter the full price, for example 350,000 or 350k.')]
+    : !dpRm && !(x >= 0 && x < 100) ? ['cd', t('Wang pendahuluan mestilah antara 0% hingga 99%.', 'The down payment must be from 0% to 99%.')]
+    : dpRm && !(x >= 0 && (!priced || x < p)) ? ['cd', t('Wang pendahuluan mestilah kurang daripada harga hartanah.', 'The down payment must be less than the property price.')]
+    : a !== null && !(a >= 0 && a <= 15) ? ['cr', t('Masukkan kadar faedah antara 0% hingga 15%, contohnya 4.', 'Enter an interest rate from 0% to 15%, for example 4.')]
+    : y !== 0 && !(y >= 1 && y <= 35 && Number.isInteger(y)) ? ['cy', t('Tempoh pinjaman mestilah 1 hingga 35 tahun.', 'The loan tenure must be 1 to 35 years.')] : null;
+  const wait = !bad && (!priced || a === null || !y);
   for (const k of ['cp', 'cd', 'cr', 'cy']) $(k).setAttribute('aria-invalid', bad?.[0] === k);
-  $('cerr').hidden = !bad; $('cerr').textContent = bad?.[1] || '';
-  $('cph').textContent = p >= 0 ? rm(p) : ''; $('cdh').textContent = p >= 0 && d >= 0 && d < 100 ? '= ' + rm(p * d / 100) : ''; $('cyh').textContent = y >= 1 && y <= 35 && Number.isInteger(y) ? t(`${y * 12} bulan`, `${y * 12} months`) : t('Maksimum 35 tahun', 'Maximum 35 years');
-  if (bad) { $('co').textContent = '—'; for (const k of ['cl', 'ci', 'ct', 'ce']) $(k).textContent = '—'; $('cfx').textContent = ''; $('csch').innerHTML = ''; $('b1').style.width = $('b2').style.width = '0'; return; }
-  const r = a / 1200, n = y * 12, down = p * d / 100, l = p - down, m = r ? l * r / (1 - (1 + r) ** -n) : l / n, total = m * n, i = total - l;
+  $('cerr').hidden = !bad && !wait; $('cerr').textContent = bad ? bad[1] : wait ? t('Isi harga, kadar faedah dan tempoh pinjaman untuk melihat ansuran.', 'Fill in the price, interest rate and loan tenure to see the instalment.') : '';
+  $('cph').textContent = priced ? rm(p) : '';
+  $('cdh').textContent = !priced || !raw('cd') || bad?.[0] === 'cd' ? '' : dpRm ? t(`= ${+(x / p * 100).toFixed(2)}% daripada harga`, `= ${+(x / p * 100).toFixed(2)}% of the price`) : '= ' + rm(down);
+  $('cyh').textContent = y >= 1 && y <= 35 && Number.isInteger(y) ? t(`${y * 12} bulan`, `${y * 12} months`) : t('Maksimum 35 tahun', 'Maximum 35 years');
+  if (bad || wait) { $('co').textContent = bad ? '—' : rm2(0); for (const k of ['cl', 'ci', 'ct', 'ce']) $(k).textContent = bad ? '—' : rm(0); $('cfx').textContent = ''; $('csch').innerHTML = ''; $('b1').style.width = $('b2').style.width = '0'; return; }
+  const r = a / 1200, n = y * 12, l = p - down, m = r ? l * r / (1 - (1 + r) ** -n) : l / n, total = m * n, i = total - l;
   $('co').textContent = rm2(m); $('cl').textContent = rm(l); $('ci').textContent = rm(i); $('ct').textContent = rm(total); $('ce').textContent = rm(down);
   $('b1').style.width = l / total * 100 + '%'; $('b2').style.width = i / total * 100 + '%';
   $('cfx').textContent = t(`Pinjaman ${rm(l)} pada kadar ${a}% setahun (${a}% ÷ 12 setiap bulan), dibayar selama ${n} bulan. Ansuran = P × r ÷ (1 − (1 + r)^−n), dengan P ialah jumlah pinjaman, r kadar bulanan dan n bilangan bulan. Faedah dikira atas baki pinjaman yang tinggal setiap bulan.`, `A loan of ${rm(l)} at ${a}% a year (${a}% ÷ 12 each month), repaid over ${n} months. Instalment = P × r ÷ (1 − (1 + r)^−n), where P is the loan amount, r the monthly rate and n the number of months. Interest is charged each month on the balance still owed.`);
@@ -105,6 +112,15 @@ function calc() {
   for (let k = 1; k <= n; k++) { const x = bal * r; it += x; pr += m - x; bal -= m - x; if (k % 12 === 0 || k === n) { rows += `<tr><td>${Math.ceil(k / 12)}</td><td>${rm(pr)}</td><td>${rm(it)}</td><td>${rm(Math.max(0, bal))}</td></tr>`; pr = it = 0; } }
   $('csch').innerHTML = rows;
 }
+// Switching between % and RM keeps the same down payment
+document.querySelector('#c .unit').addEventListener('click', e => {
+  const b = e.target.closest('[data-u]'); if (!b || (b.dataset.u === 'rm') === dpRm) return;
+  const p = money($('cp').value), x = kept?.s === $('cd').value.trim() ? kept.v : (dpRm ? money : dec)($('cd').value); dpRm = !dpRm;
+  const v = p >= 10000 && x > 0 ? (dpRm ? p * x / 100 : x / p * 100) : null;
+  $('cd').value = v === null ? '' : dpRm ? Math.round(v).toLocaleString('en-MY') : String(+v.toFixed(2)); kept = v === null ? null : { s: $('cd').value, v };
+  for (const o of b.parentElement.children) o.setAttribute('aria-pressed', o === b); calc(); $('cd').focus();
+});
+for (const k of ['cp', 'cd']) $(k).addEventListener('input', () => { kept = null; calc(); });
 // A price typed in short form is written out in full once the visitor leaves the box
 $('cp').addEventListener('blur', () => { const p = money($('cp').value); if (p >= 10000 && p <= 1e9) $('cp').value = Math.round(p).toLocaleString('en-MY'); });
 function paint() {
