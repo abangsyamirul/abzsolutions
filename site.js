@@ -183,6 +183,54 @@ if (P.length > 1) {
 // Gallery: a second copy of the photographs lets the strip loop without a seam
 const roll = $('roll')?.firstElementChild;
 if (roll && !calm) { for (const a of [...roll.children]) { const c = a.cloneNode(true); c.tabIndex = -1; c.setAttribute('aria-hidden', 'true'); roll.append(c); } roll.parentElement.classList.add('go'); roll.style.animationDuration = roll.children.length * 4 + 's'; }
+// Lobby music: an original piece for soft piano, strings and bass, played by the browser itself, so there is no file to download.
+// Browsers do not allow sound before a visitor touches the page, so it begins with the first tap, click or key. The button turns it off, and that choice is remembered.
+const hz = m => 440 * 2 ** ((m - 69) / 12), BEAT = 60 / 63, BAR = BEAT * 4;
+const CH = [[41, 57, 60, 64, 67], [38, 53, 57, 60, 64], [43, 58, 62, 65, 69], [36, 58, 62, 64, 69], [45, 55, 60, 64, 71], [38, 54, 60, 64, 69], [43, 58, 62, 65, 69], [36, 58, 62, 65, 69], [46, 57, 60, 62, 65], [46, 55, 58, 61, 65], [45, 55, 60, 64, 67], [38, 53, 57, 60, 64], [43, 58, 62, 65, 69], [36, 58, 62, 64, 69], [41, 57, 60, 64, 67], [41, 57, 60, 62, 67]];
+const TUNE = [[[1, 79, 1], [2, 76, .5], [2.5, 74, .5], [3, 72, 1]], [[0, 69, 2.5], [3, 72, .5], [3.5, 74, .5]], [[0, 77, 1.5], [1.5, 74, .5], [2, 70, 2]], [[1, 69, .5], [1.5, 74, .5], [2, 76, 2]], [[0, 79, 1.5], [1.5, 76, .5], [2, 72, 2]], [[0, 72, .5], [.5, 76, .5], [1, 78, 1], [2, 76, 2]], [[0, 74, 1], [1, 77, 1], [2, 81, 1.5], [3.5, 79, .5]], [[0, 77, 3]], [[0, 74, 1], [1, 77, 1], [2, 81, 2]], [[0, 79, 1.5], [1.5, 77, .5], [2, 73, 2]], [[0, 72, 1], [1, 76, 1], [2, 79, 2]], [[0, 77, 1], [1, 76, .5], [1.5, 74, .5], [2, 69, 2]], [[0, 70, .5], [.5, 74, .5], [1, 77, 1], [2, 81, 2]], [[0, 81, 1], [1, 79, 1], [2, 74, 1], [3, 76, 1]], [[0, 72, 4]], []];
+function band(c, out) {
+  const room = c.createConvolver(), wet = c.createGain(), R = c.sampleRate, tail = c.createBuffer(2, R * 2.8 | 0, R), keys = {};
+  for (let k = 0; k < 2; k++) { const d = tail.getChannelData(k); let y = 0; for (let i = 0; i < d.length; i++) { const x = i / d.length; y += (Math.random() * 2 - 1 - y) * (.5 - .4 * x); d[i] = y * (1 - x) ** 3.2 * Math.min(1, i / (R * .012)); } }
+  room.buffer = tail; wet.gain.value = .5; room.connect(wet).connect(out);
+  // One soft piano tone for every third key; the keys between are tuned from it
+  const tone = m => { const b = m - m % 3; if (!keys[b]) { const f = hz(b), L = R * 4.2 | 0, buf = c.createBuffer(1, L, R), d = buf.getChannelData(0); for (let n = 1; n < 8 && f * n < 6000; n++) { const w = 2 * Math.PI * f * n * Math.sqrt(1 + 3e-4 * n * n) / R, a = .5 / n ** (1.5 + (b - 40) / 60), k = (.75 + n * .5 + (b - 48) / 40) / R; let p = n; for (let i = 0; i < L; i++) { d[i] += Math.sin(p) * a * Math.exp(-i * k); p += w; } } const up = R * .006, dn = R * .4; for (let i = 0; i < up; i++) d[i] *= i / up; for (let i = 0; i < dn; i++) d[L - 1 - i] *= i / dn; keys[b] = buf; } return [keys[b], 2 ** (m % 3 / 12)]; };
+  const key = (m, t, v, len, pan = 0) => { const s = c.createBufferSource(), g = c.createGain(), p = c.createStereoPanner(), [b, r] = tone(m); s.buffer = b; s.playbackRate.value = r; p.pan.value = pan; g.gain.setValueAtTime(v, t); g.gain.setTargetAtTime(0, t + len, .35); s.connect(g).connect(p); p.connect(out); p.connect(room); s.start(t); s.stop(t + len + 2); };
+  const hum = (m, t, v, len, type, cut, rise) => { const o = c.createOscillator(), f = c.createBiquadFilter(), g = c.createGain(); o.type = type; o.frequency.value = hz(m); o.detune.value = Math.random() * 10 - 5; f.type = 'lowpass'; f.frequency.value = cut; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + rise); g.gain.setTargetAtTime(0, t + len - .2, .5); o.connect(f).connect(g); g.connect(out); if (rise > .3) g.connect(room); o.start(t); o.stop(t + len + 2.5); };
+  // Three times through: piano tune, a quieter verse of broken chords, then the tune an octave up with softer touch
+  return (n, t) => {
+    const i = n % 16, pass = Math.floor(n / 16) % 3, [low, ...ch] = CH[i], late = () => Math.random() * .018;
+    hum(low, t, .065, BEAT * 2.9, 'triangle', 420, .03); hum(low + 7 > 52 ? low : low + 7, t + BEAT * 3, .04, BEAT * .9, 'triangle', 420, .03);
+    ch.forEach((m, k) => hum(m, t, .014, BAR, 'sawtooth', 850, 1.3));
+    if (pass === 1) [0, 1, 2, 3, 2, 1, 2, 3].forEach((k, j) => key(ch[k] + (j > 3 && k > 1 ? 12 : 0), t + j * BEAT / 2 + late(), j ? .22 : .28, BEAT * 1.4, (k - 1.5) * .2));
+    else { ch.forEach((m, k) => key(m, t + k * .022 + late(), .17, BEAT * 2, (k - 1.5) * .2)); ch.slice(1).forEach((m, k) => key(m, t + BEAT * 2.5 + k * .015 + late(), .1, BEAT * 1.2, (k - 1) * .2)); for (const [b, m, l] of TUNE[i]) key(m + (pass === 2 && m < 75 ? 12 : 0), t + b * BEAT + late(), pass ? .36 : .44, l * BEAT + .3, .1); }
+  };
+}
+{
+  const b = document.createElement('button'), GO = ['pointerup', 'keydown', 'touchend', 'click']; b.id = 'mus'; b.type = 'button'; b.innerHTML = '<span aria-hidden="true"><i></i><i></i><i></i></span><b></b>'; $('site').append(b);
+  let on = true, c, vol, next = 0, n = 0, play, timer; try { on = localStorage.getItem('music') !== 'off'; } catch {}
+  const quiet = () => document.hidden || location.hash === '#admin';
+  const name = () => { const live = on && c?.state === 'running'; b.classList.toggle('on', live); b.setAttribute('aria-pressed', on); b.title = on ? t('Tutup muzik', 'Turn music off') : t('Pasang muzik', 'Turn music on'); b.setAttribute('aria-label', b.title); b.lastChild.textContent = t('Muzik', 'Music'); };
+  const tick = () => { while (next < c.currentTime + 2.5) { play(n++, next); next += BAR; } };
+  async function start() {
+    if (!on || quiet()) return;
+    if (!c) { const A = window.AudioContext || window.webkitAudioContext; if (!A) return; c = new A(); vol = c.createGain(); const soft = c.createDynamicsCompressor(); vol.gain.value = 0; vol.connect(soft).connect(c.destination); play = band(c, vol); next = c.currentTime + .25; c.onstatechange = name; }
+    c.resume(); await new Promise(r => setTimeout(r, 60)); if (c.state !== 'running' || !on) return;
+    GO.forEach(e => removeEventListener(e, first, true)); vol.gain.cancelScheduledValues(c.currentTime); vol.gain.setTargetAtTime(.5, c.currentTime, 1.2); clearInterval(timer); tick(); timer = setInterval(tick, 500); name();
+  }
+  const stop = () => { clearInterval(timer); if (!c) return; vol.gain.cancelScheduledValues(c.currentTime); vol.gain.setTargetAtTime(0, c.currentTime, .12); setTimeout(() => { if (!on || quiet()) c.suspend(); }, 600); };
+  const first = e => { if (!e.target.closest?.('#mus')) start(); };
+  GO.forEach(e => addEventListener(e, first, true));
+  b.onclick = () => { on = !(on && c?.state === 'running'); try { localStorage.setItem('music', on ? 'on' : 'off'); } catch {} on ? start() : stop(); name(); };
+  document.addEventListener('visibilitychange', () => { if (c) document.hidden ? stop() : start(); }); addEventListener('hashchange', () => { if (c) quiet() ? stop() : start(); });
+  $('lang').addEventListener('click', name); name();
+}
+// Visitor count, on the public address only (not the copy inside Claude or HQ): one per device per day. Only a number is kept, in the owner's own Google account. Nothing shows until the counter answers.
+{
+  const p = document.createElement('p'), day = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Kuala_Lumpur' }); p.id = 'vis'; p.hidden = true; let v, seenDay = ''; try { seenDay = localStorage.getItem('visit') || ''; } catch {}
+  const f = x => x.toLocaleString('en-MY'), say = () => { if (v) p.textContent = t(`${f(v.total)} pelawat · ${f(v.today)} hari ini`, `${f(v.total)} ${v.total === 1 ? 'visitor' : 'visitors'} · ${f(v.today)} today`); };
+  document.querySelector('.fn').after(p); $('lang').addEventListener('click', say);
+  if (!navigator.webdriver && window.top === window.self) fetch(`${LEADS}?visit=${seenDay === day ? 0 : 1}`, { cache: 'no-store' }).then(r => r.json()).then(r => { if (!Number.isInteger(r.total) || !Number.isInteger(r.today)) return; v = r; try { localStorage.setItem('visit', day); } catch {} say(); p.hidden = false; }).catch(() => {});
+}
 // Owner only: the admin link and page. Everyone else never sees or loads them.
 let boss = false, adm;
 function route() {
