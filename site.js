@@ -24,6 +24,7 @@ function filters() {
   put('fm', [['', t('Tiada had', 'No limit')], ...[150000, 200000, 300000, 500000, 800000, 1500000].map(n => [n, rm(n)])]); put('fb', [['', any], ...[1, 2, 3, 4, 5].map(n => [n, n + '+'])]);
   put('fo', [['', t('Terkini', 'Latest')], ['lo', t('Harga: rendah ke tinggi', 'Price: low to high')], ['hi', t('Harga: tinggi ke rendah', 'Price: high to low')]]);
 }
+let fresh = null, shown = ''; // fresh: gives newly listed cards their entrance, set by the motion code below
 function draw() {
   const v = Object.fromEntries(F.map(i => [i, cat === 'land' && i === 'fb' ? '' : $(i).value])), q = $('fq').value.trim().toLowerCase(), all_ = LIVE.filter(l => catOf(l) === cat);
   let L = all_.filter(l => (!v.ft || l.type === v.ft) && (!v.fs || l.state === v.fs) && (!v.fm || (l.price && l.price <= +v.fm)) && (!v.fb || l.beds >= +v.fb) && (!q || [l.id, l.title, l.titleEn, l.location, l.state, l.desc, l.descEn, l.near, l.nearEn].join(' ').toLowerCase().includes(q)));
@@ -31,6 +32,7 @@ function draw() {
   const on = !!(q || v.ft || v.fs || v.fm || v.fb); $('clr').hidden = !on; $('flt').hidden = !all_.length; $('l-fb').hidden = cat === 'land';
   const name = t(...CAT[cat]).toLowerCase(); $('cnt').textContent = all_.length ? (L.length === 1 ? t(`1 pilihan ${name}`, `1 ${name} listing`) : t(`${L.length} pilihan ${name}`, `${L.length} ${name} listings`)) : '';
   $('ls').innerHTML = L.map(card).join('') || `<div class="none"><h3>${on ? t('Tiada hartanah yang sepadan', 'No properties match your criteria') : cat === 'new' ? t('Belum ada projek baharu disenaraikan', 'No new projects are listed yet') : t('Senarai sedang dikemas kini', 'Listings are being updated')}</h3><p>${t('Nyatakan keperluan anda dan saya akan maklumkan apabila ada hartanah yang sesuai.', 'Share your requirements and I will inform you when a suitable property becomes available.')}</p><a class="btn" href="#cari">${t('Hantar pertanyaan', 'Submit an enquiry')}</a></div>`;
+  const ids = cat + L.map(l => l.id); if (ids !== shown) fresh?.(); shown = ids;
 }
 function setCat(c) {
   if (!CAT[c]) return; cat = c; try { sessionStorage.setItem('cat', c); } catch {}
@@ -112,6 +114,21 @@ function calc() {
   for (let k = 1; k <= n; k++) { const x = bal * r; it += x; pr += m - x; bal -= m - x; if (k % 12 === 0 || k === n) { rows += `<tr><td>${Math.ceil(k / 12)}</td><td>${rm(pr)}</td><td>${rm(it)}</td><td>${rm(Math.max(0, bal))}</td></tr>`; pr = it = 0; } }
   $('csch').innerHTML = rows;
 }
+// Loan eligibility: the instalment left after commitments within the DSR limit, turned back into a loan amount
+function elig() {
+  const raw = k => $(k).value.trim(), i = raw('kli') ? money(raw('kli')) : 0, c = raw('klc') ? money(raw('klc')) : 0, d = dec(raw('kld')), a = dec(raw('klr')), y = dec(raw('kly'));
+  const bad = !(i >= 0 && i <= 1e7) ? ['kli', t('Masukkan pendapatan bulanan dalam RM, contohnya 5,000.', 'Enter your monthly income in RM, for example 5,000.')]
+    : !(c >= 0 && c <= 1e7) ? ['klc', t('Masukkan jumlah komitmen bulanan dalam RM, contohnya 800.', 'Enter your monthly commitments in RM, for example 800.')]
+    : !(d >= 1 && d <= 100) ? ['kld', t('Had DSR mestilah antara 1% hingga 100%.', 'The debt service ratio limit must be from 1% to 100%.')]
+    : !(a >= 0 && a <= 15) ? ['klr', t('Masukkan kadar faedah antara 0% hingga 15%, contohnya 4.2.', 'Enter an interest rate from 0% to 15%, for example 4.2.')]
+    : !(y >= 1 && y <= 40 && Number.isInteger(y)) ? ['kly', t('Tempoh pinjaman mestilah 1 hingga 40 tahun.', 'The loan tenure must be 1 to 40 years.')] : null;
+  const m = i * d / 100 - c, r = a / 1200, n = y * 12, l = r ? m * (1 - (1 + r) ** -n) / r : m * n, ok = !bad && i > 0 && m > 0;
+  for (const k of ['kli', 'klc', 'kld', 'klr', 'kly']) $(k).setAttribute('aria-invalid', bad?.[0] === k);
+  $('klo').hidden = !ok; $('klm').hidden = ok;
+  $('klm').textContent = ok ? '' : bad ? bad[1] : !i ? t('Masukkan pendapatan anda untuk melihat anggaran.', 'Enter your income to see an estimate.')
+    : t('Komitmen semasa anda sudah mencapai had DSR ini, jadi tiada baki untuk ansuran baharu. Hubungi saya untuk membincangkan pilihan anda.', 'Your current commitments already reach this DSR limit, leaving no room for a new instalment. Contact me to discuss your options.');
+  if (ok) { $('kll').textContent = rm(l); $('klp').textContent = rm(m); $('klh').textContent = rm(l / .9); }
+}
 // Switching between % and RM keeps the same down payment
 document.querySelector('#c .unit').addEventListener('click', e => {
   const b = e.target.closest('[data-u]'); if (!b || (b.dataset.u === 'rm') === dpRm) return;
@@ -127,11 +144,11 @@ function paint() {
   document.documentElement.lang = en ? 'en' : 'ms'; $('lang').textContent = en ? 'BM' : 'EN'; $('lang').setAttribute('aria-label', en ? 'Tukar ke Bahasa Melayu' : 'Switch to English');
   all('#site [data-en]').forEach(e => { e.dataset.bm ??= e.textContent; e.textContent = en ? e.dataset.en : e.dataset.bm; });
   put('ty', [['', t('Semua jenis', 'Any type')], ...TY.map(x => [x[0], t(...x)])]); put('py', ld(PY)); put('wh', ld(WH));
-  filters(); draw(); msg(); calc(); words();
+  filters(); draw(); msg(); calc(); elig(); words();
 }
 $('lang').onclick = () => { en = !en; try { localStorage.setItem('lang', en ? 'en' : 'bm'); } catch {} paint(); };
 $('flt').addEventListener('input', () => { filters(); draw(); }); $('clr').onclick = () => { $('fq').value = ''; F.forEach(i => { $(i).value = ''; }); filters(); draw(); $('fq').focus(); };
-for (const [f, fn] of [['f', msg], ['c', calc]]) { $(f).addEventListener('input', fn); $(f).addEventListener('change', fn); } for (const f of ['f', 'c', 'flt']) $(f).onsubmit = e => e.preventDefault();
+for (const [f, fn] of [['f', msg], ['c', calc], ['kl', elig]]) { $(f).addEventListener('input', fn); $(f).addEventListener('change', fn); } for (const f of ['f', 'c', 'kl', 'flt']) $(f).onsubmit = e => e.preventDefault();
 // Category tabs, and any link that names a category
 document.addEventListener('click', e => { const w = e.target.closest('[data-want]'); if (w) { document.querySelector(`[name=want][value=${w.dataset.want}]`).checked = true; msg(); return; } const c = e.target.closest('[data-cat]'); if (c && c.matches('a,button')) { e.preventDefault(); setCat(c.dataset.cat); if (c.matches('a')) { menu(false); $('listing').scrollIntoView(); } return; } const l = e.target.closest('[data-l]'); if (l) { e.preventDefault(); detail(l.dataset.l); } });
 document.querySelector('.cats').addEventListener('keydown', e => { const k = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key]; if (!k) return; e.preventDefault(); const a = all('[role=tab]'), b = a[(a.indexOf(document.activeElement) + k + a.length) % a.length]; b.focus(); setCat(b.dataset.cat); });
@@ -165,10 +182,30 @@ all('main section[id]').forEach(x => seen.observe(x));
 
 // Motion. All of it is extra: the page is complete without it, and it stops for visitors who ask for less motion
 const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
-const scroll = () => { const y = scrollY; $('hd').classList.toggle('solid', y > 40); $('stick').classList.toggle('up', y > innerHeight * .6); const s = $('say'), r = s.getBoundingClientRect(), p = calm ? 1 : Math.min(1, Math.max(0, (innerHeight * .9 - r.top) / (innerHeight * .55))), w = s.children; for (let i = 0; i < w.length; i++) w[i].classList.toggle('lit', i < p * w.length); };
+const scroll = () => { const y = scrollY; $('bar').style.transform = `scaleX(${y / Math.max(1, document.documentElement.scrollHeight - innerHeight)})`; $('hd').classList.toggle('solid', y > 40); $('stick').classList.toggle('up', y > innerHeight * .6); const s = $('say'), r = s.getBoundingClientRect(), p = calm ? 1 : Math.min(1, Math.max(0, (innerHeight * .9 - r.top) / (innerHeight * .55))), w = s.children; for (let i = 0; i < w.length; i++) w[i].classList.toggle('lit', i < p * w.length); };
 function words() { const s = $('say'); s.innerHTML = s.textContent.split(' ').map(w => `<span>${h(w)}</span>`).join(' '); scroll(); }
 addEventListener('scroll', scroll, { passive: true });
-if (!calm && 'IntersectionObserver' in window) { const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('seen'); io.unobserve(e.target); } }), { rootMargin: '0px 0px -8% 0px' }); all('main .no, main h2:not(#say), .cat, .svs, .fr, .out, .who, .big').forEach(e => { e.classList.add('rv'); io.observe(e); }); }
+// Entrances: each part sweeps, flips or slides in the first time it is scrolled to, photographs open like a curtain, and cards catch a gold shine
+if (!calm && 'IntersectionObserver' in window && Element.prototype.animate) {
+  const end = { opacity: 1, transform: 'none', filter: 'none' }, FX = {
+    title: [{ opacity: 0, clipPath: 'inset(-12% 100% -12% 0)', transform: 'translateX(-28px)' }, { opacity: 1, clipPath: 'inset(-12% -4% -12% 0)', transform: 'none' }],
+    left: [{ opacity: 0, transform: 'translateX(-90%) skewX(8deg)' }, end], right: [{ opacity: 0, transform: 'translateX(90%) skewX(-8deg)' }, end],
+    flip: [{ opacity: 0, transform: 'perspective(900px) rotateX(-70deg) translateY(70px)' }, end],
+    zoom: [{ opacity: 0, transform: 'scale(.6)', filter: 'blur(12px)' }, end], rise: [{ opacity: 0, transform: 'translateY(60px)', filter: 'blur(8px)' }, end],
+    curtain: [{ opacity: 0, clipPath: 'inset(0 50% 0 50%)', transform: 'scale(1.12)' }, { opacity: 1, clipPath: 'inset(0 0 0 0)', transform: 'none' }] };
+  const plan = new WeakMap(), io = new IntersectionObserver(es => es.forEach(x => {
+    if (!x.isIntersecting) return; const e = x.target, [k, delay] = plan.get(e); io.unobserve(e); e.style.opacity = '';
+    e.animate(FX[k], { duration: 1300, delay, easing: 'cubic-bezier(.16,1,.3,1)', fill: 'backwards' });
+    if (e.matches('.lot,.sv,.shot')) for (const i of e.querySelectorAll('img')) i.animate([{ transform: 'scale(1.4)', filter: 'brightness(1.7)' }, { transform: 'scale(1)', filter: 'none' }], { duration: 2200, delay, easing: 'cubic-bezier(.16,1,.3,1)', fill: 'backwards' });
+    if (e.matches('.lot,.sv,.out,.eout')) setTimeout(() => e.classList.add('shine'), delay + 800);
+  }), { rootMargin: '0px 0px -8% 0px' });
+  const add = (q, k, step = 0) => all(q).forEach(e => { if (plan.has(e)) return; const n = [...e.parentNode.children].indexOf(e); plan.set(e, [typeof k === 'function' ? k(n) : k, step * n % 900]); e.style.opacity = 0; io.observe(e); });
+  const turn = n => ['left', 'flip', 'right'][n % 3];
+  add('main h2:not(#say), .big', 'title'); add('main .no', 'left'); add('main .orn, main .rule', 'zoom'); add('main .band .lead:not(.hero .lead), .agency .in>*', 'rise');
+  add('.cats button', 'left', 110); add('.shot, .who', 'curtain'); add('.sv', turn, 140); add('.flt, #roll', 'rise');
+  add('#f>*', 'flip', 70); add('#c>*, #kl>*', 'rise', 90); add('.out, .eout', 'zoom'); add('.need li', 'right', 110); add('.bio>*', 'right', 60);
+  fresh = () => add('#ls .lot', turn, 140);
+}
 // The opening photographs change every five seconds, in step with the floating cards
 const P = all('#bg img'), G = all('#float .gl'); let now = 0, play = !calm, hold = false;
 const mark = c => { G.forEach(x => x === c ? x.setAttribute('aria-current', 'true') : x.removeAttribute('aria-current')); if (c) $('float').scrollTo({ left: c.offsetLeft - $('float').offsetLeft - 18, behavior: calm ? 'auto' : 'smooth' }); };
