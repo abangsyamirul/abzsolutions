@@ -110,24 +110,34 @@ function calc() {
   $('co').textContent = rm2(m); $('cl').textContent = rm(l); $('ci').textContent = rm(i); $('ct').textContent = rm(total); $('ce').textContent = rm(down);
   $('b1').style.width = l / total * 100 + '%'; $('b2').style.width = i / total * 100 + '%';
   $('cfx').textContent = t(`Pinjaman ${rm(l)} pada kadar ${a}% setahun (${a}% ÷ 12 setiap bulan), dibayar selama ${n} bulan. Ansuran = P × r ÷ (1 − (1 + r)^−n), dengan P ialah jumlah pinjaman, r kadar bulanan dan n bilangan bulan. Faedah dikira atas baki pinjaman yang tinggal setiap bulan.`, `A loan of ${rm(l)} at ${a}% a year (${a}% ÷ 12 each month), repaid over ${n} months. Instalment = P × r ÷ (1 − (1 + r)^−n), where P is the loan amount, r the monthly rate and n the number of months. Interest is charged each month on the balance still owed.`);
+  $('csch').innerHTML = years(l, r, n, m);
+}
+// What is paid off each year, for both calculators
+function years(l, r, n, m) {
   let bal = l, rows = '', pr = 0, it = 0;
   for (let k = 1; k <= n; k++) { const x = bal * r; it += x; pr += m - x; bal -= m - x; if (k % 12 === 0 || k === n) { rows += `<tr><td>${Math.ceil(k / 12)}</td><td>${rm(pr)}</td><td>${rm(it)}</td><td>${rm(Math.max(0, bal))}</td></tr>`; pr = it = 0; } }
-  $('csch').innerHTML = rows;
+  return rows;
 }
 // Loan eligibility: the instalment left after commitments within the DSR limit, turned back into a loan amount
 function elig() {
-  const raw = k => $(k).value.trim(), i = raw('kli') ? money(raw('kli')) : 0, c = raw('klc') ? money(raw('klc')) : 0, d = dec(raw('kld')), a = dec(raw('klr')), y = dec(raw('kly'));
+  const raw = k => $(k).value.trim(), i = raw('kli') ? money(raw('kli')) : 0, c = raw('klc') ? money(raw('klc')) : 0, d = raw('kld') ? dec(raw('kld')) : 0, a = raw('klr') ? dec(raw('klr')) : null, y = raw('kly') ? dec(raw('kly')) : 0;
   const bad = !(i >= 0 && i <= 1e7) ? ['kli', t('Masukkan pendapatan bulanan dalam RM, contohnya 5,000.', 'Enter your monthly income in RM, for example 5,000.')]
     : !(c >= 0 && c <= 1e7) ? ['klc', t('Masukkan jumlah komitmen bulanan dalam RM, contohnya 800.', 'Enter your monthly commitments in RM, for example 800.')]
-    : !(d >= 1 && d <= 100) ? ['kld', t('Had DSR mestilah antara 1% hingga 100%.', 'The debt service ratio limit must be from 1% to 100%.')]
-    : !(a >= 0 && a <= 15) ? ['klr', t('Masukkan kadar faedah antara 0% hingga 15%, contohnya 4.2.', 'Enter an interest rate from 0% to 15%, for example 4.2.')]
-    : !(y >= 1 && y <= 40 && Number.isInteger(y)) ? ['kly', t('Tempoh pinjaman mestilah 1 hingga 40 tahun.', 'The loan tenure must be 1 to 40 years.')] : null;
-  const m = i * d / 100 - c, r = a / 1200, n = y * 12, l = r ? m * (1 - (1 + r) ** -n) / r : m * n, ok = !bad && i > 0 && m > 0;
+    : d !== 0 && !(d >= 1 && d <= 100) ? ['kld', t('Had DSR mestilah antara 1% hingga 100%.', 'The debt service ratio limit must be from 1% to 100%.')]
+    : a !== null && !(a >= 0 && a <= 15) ? ['klr', t('Masukkan kadar faedah antara 0% hingga 15%, contohnya 4.2.', 'Enter an interest rate from 0% to 15%, for example 4.2.')]
+    : y !== 0 && !(y >= 1 && y <= 40 && Number.isInteger(y)) ? ['kly', t('Tempoh pinjaman mestilah 1 hingga 40 tahun.', 'The loan tenure must be 1 to 40 years.')] : null;
+  const wait = !bad && (!(i > 0) || !d || a === null || !y), limit = i * d / 100, m = limit - c, r = a / 1200, n = y * 12, ok = !bad && !wait && m > 0, full = !bad && !wait && !ok;
+  const l = !ok ? 0 : r ? m * (1 - (1 + r) ** -n) / r : m * n;
   for (const k of ['kli', 'klc', 'kld', 'klr', 'kly']) $(k).setAttribute('aria-invalid', bad?.[0] === k);
-  $('klo').hidden = !ok; $('klm').hidden = ok;
-  $('klm').textContent = ok ? '' : bad ? bad[1] : !i ? t('Masukkan pendapatan anda untuk melihat anggaran.', 'Enter your income to see an estimate.')
-    : t('Komitmen semasa anda sudah mencapai had DSR ini, jadi tiada baki untuk ansuran baharu. Hubungi saya untuk membincangkan pilihan anda.', 'Your current commitments already reach this DSR limit, leaving no room for a new instalment. Contact me to discuss your options.');
-  if (ok) { $('kll').textContent = rm(l); $('klp').textContent = rm(m); $('klh').textContent = rm(l / .9); }
+  $('klih').textContent = i > 0 && i <= 1e7 ? rm(i) : ''; $('klch').textContent = raw('klc') && c >= 0 && c <= 1e7 ? rm(c) : t('Kereta, peribadi, kad kredit dan lain-lain', 'Car, personal, credit card and other loans');
+  $('kldh').textContent = t('Biasanya 60% hingga 70%', 'Usually 60% to 70%'); $('klyh').textContent = y >= 1 && y <= 40 && Number.isInteger(y) ? t(`${n} bulan`, `${n} months`) : t('Maksimum 40 tahun', 'Maximum 40 years');
+  $('klm').hidden = ok; $('klm').textContent = bad ? bad[1] : wait ? t('Isi pendapatan, had DSR, kadar faedah dan tempoh pinjaman untuk melihat anggaran.', 'Fill in your income, DSR limit, interest rate and loan tenure to see an estimate.')
+    : full ? t('Komitmen semasa anda sudah mencapai had DSR ini, jadi tiada baki untuk ansuran baharu. Hubungi saya untuk membincangkan pilihan anda.', 'Your current commitments already reach this DSR limit, leaving no room for a new instalment. Contact me to discuss your options.') : '';
+  const show = v => bad ? '—' : rm(wait ? 0 : v);
+  $('kll').textContent = show(l); $('klk').textContent = show(c); $('klp').textContent = show(Math.max(0, m)); $('kls').textContent = show(limit); $('klh').textContent = show(l / .9);
+  $('kb1').style.width = ok || full ? Math.min(100, c / limit * 100) + '%' : '0'; $('kb2').style.width = ok ? m / limit * 100 + '%' : '0';
+  $('klf').textContent = ok ? t(`Had DSR ${d}% daripada pendapatan ${rm(i)} ialah ${rm(limit)} sebulan. Selepas tolak komitmen ${rm(c)}, baki ${rm(m)} boleh digunakan untuk ansuran. Pada kadar ${a}% setahun selama ${n} bulan, ansuran itu menampung pinjaman kira-kira ${rm(l)}.`, `A ${d}% DSR limit on an income of ${rm(i)} is ${rm(limit)} a month. After commitments of ${rm(c)}, ${rm(m)} is left for the instalment. At ${a}% a year over ${n} months, that instalment supports a loan of about ${rm(l)}.`) : '';
+  $('klsch').innerHTML = ok ? years(l, r, n, m) : '';
 }
 // Switching between % and RM keeps the same down payment
 document.querySelector('#c .unit').addEventListener('click', e => {
